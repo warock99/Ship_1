@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await pool.query(
-      'SELECT id, name, email, password_hash, is_bar_owner FROM ship_users WHERE email = $1',
+      'SELECT id, name, email, password_hash FROM ship_bar_owners WHERE email = $1',
       [email]
     )
 
@@ -21,10 +21,6 @@ export async function POST(req: NextRequest) {
 
     const row = result.rows[0]
 
-    if (!row.is_bar_owner) {
-      return NextResponse.json({ error: 'Essa conta não é de um bar. Use o login de pessoa.' }, { status: 403 })
-    }
-
     const valid = await bcrypt.compare(password, row.password_hash)
     if (!valid) {
       return NextResponse.json({ error: 'E-mail ou senha incorretos.' }, { status: 401 })
@@ -32,7 +28,7 @@ export async function POST(req: NextRequest) {
 
     const barResult = await pool.query(
       `SELECT id, name, address, city, description, capacity, phone, category, photo, lat, lng, is_open, users_online, ships_today, rating
-       FROM ship_bars WHERE owner_id = $1 LIMIT 1`,
+       FROM ship_bars WHERE bar_owner_id = $1 LIMIT 1`,
       [row.id]
     )
 
