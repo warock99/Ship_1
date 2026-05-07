@@ -2,12 +2,11 @@
 
 import { motion } from 'framer-motion'
 import { useShip } from './ship-provider'
-import { Home, MessageCircle, User, Anchor } from 'lucide-react'
+import { Home, User, Anchor } from 'lucide-react'
 
 const navItems = [
   { icon: Home, label: 'Início', screen: 'home' as const },
   { icon: Anchor, label: 'Ships', screen: 'ships' as const },
-  { icon: MessageCircle, label: 'Chat', screen: 'chat' as const },
   { icon: User, label: 'Perfil', screen: 'profile' as const },
 ]
 
