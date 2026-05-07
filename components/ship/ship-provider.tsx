@@ -21,6 +21,7 @@ interface Settings {
 export interface BarOwnerData {
   name: string
   address: string
+  city: string
   description: string
   capacity: string
   phone: string
@@ -147,6 +148,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null)
   const [locationCity, setLocationCity] = useState('Sua localização')
+  const [locationCityRaw, setLocationCityRaw] = useState('')
   const [locationLoading, setLocationLoading] = useState(false)
   const [settings, setSettings] = useState<Settings>({
     notifications: { matches: true, messages: true, nearbyBars: true, marketing: false },
@@ -173,9 +175,10 @@ export function ShipProvider({ children }: { children: ReactNode }) {
             data.address?.village ||
             data.address?.county ||
             data.address?.state ||
-            'Sua localização'
+            ''
           const state = data.address?.state_code || ''
-          setLocationCity(state ? `${city}, ${state}` : city)
+          setLocationCityRaw(city)
+          setLocationCity(city ? (state ? `${city}, ${state}` : city) : 'Sua localização')
         } catch {
           setLocationCity('Sua localização')
         }
@@ -194,6 +197,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
       id: 'owner-bar',
       name: barOwnerBar.name,
       address: barOwnerBar.address,
+      city: barOwnerBar.city || '',
       distance: 0,
       photo: barOwnerBar.photo || 'https://images.unsplash.com/photo-1572116469696-31de0f17cc34?w=600&h=400&fit=crop',
       usersOnline: barOwnerBar.usersOnline,
@@ -203,23 +207,32 @@ export function ShipProvider({ children }: { children: ReactNode }) {
 
   const allBars: Bar[] = useMemo(() => {
     if (!ownerBarAsBar) return mockBars
-    // Replace if already there (by id), otherwise prepend
     const without = mockBars.filter((b) => b.id !== 'owner-bar')
     return [ownerBarAsBar, ...without]
   }, [ownerBarAsBar])
 
   const barsWithDistance = useMemo(() => {
-    if (!userLocation) return allBars
-    return allBars
-      .map((bar) => ({
-        ...bar,
-        distance:
-          Math.round(
-            haversineKm(userLocation.lat, userLocation.lng, bar.coordinates.lat, bar.coordinates.lng) * 10
-          ) / 10,
-      }))
-      .sort((a, b) => a.distance - b.distance)
-  }, [userLocation, allBars])
+    const mapped = userLocation
+      ? allBars.map((bar) => ({
+          ...bar,
+          distance:
+            Math.round(
+              haversineKm(userLocation.lat, userLocation.lng, bar.coordinates.lat, bar.coordinates.lng) * 10
+            ) / 10,
+        }))
+      : allBars
+
+    // Filter by city when we know the user's city
+    const cityFiltered =
+      locationCityRaw
+        ? mapped.filter((bar) =>
+            bar.city.toLowerCase().includes(locationCityRaw.toLowerCase()) ||
+            locationCityRaw.toLowerCase().includes(bar.city.toLowerCase())
+          )
+        : mapped
+
+    return userLocation ? cityFiltered.sort((a, b) => a.distance - b.distance) : cityFiltered
+  }, [userLocation, allBars, locationCityRaw])
 
   const login = useCallback(async (_email: string, _password: string) => {
     await new Promise((resolve) => setTimeout(resolve, 1000))
@@ -236,6 +249,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     setBarOwnerBar({
       name: 'Meu Bar Demo',
       address: 'Rua Augusta, 2000 - São Paulo',
+      city: 'São Paulo',
       description: 'Um bar incrível com ótimas drinks e música ao vivo.',
       capacity: '120',
       phone: '(11) 99999-9999',

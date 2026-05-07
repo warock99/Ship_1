@@ -22,7 +22,7 @@ L.Marker.prototype.options.icon = DefaultIcon
 interface Coords { lat: number; lng: number }
 
 interface MapPickerProps {
-  onSelect: (coords: Coords, address: string) => void
+  onSelect: (coords: Coords, address: string, city: string) => void
   initialCoords?: Coords | null
   initialAddress?: string
 }
@@ -44,7 +44,7 @@ function RecenterMap({ coords }: { coords: Coords }) {
   return null
 }
 
-async function reverseGeocode(lat: number, lng: number): Promise<string> {
+async function reverseGeocode(lat: number, lng: number): Promise<{ address: string; city: string }> {
   try {
     const res = await fetch(
       `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=pt-BR`,
@@ -52,15 +52,17 @@ async function reverseGeocode(lat: number, lng: number): Promise<string> {
     )
     const data = await res.json()
     const a = data.address || {}
+    const city = a.city || a.town || a.village || a.county || a.state || ''
     const parts = [
       a.road && `${a.road}${a.house_number ? ', ' + a.house_number : ''}`,
       a.suburb || a.neighbourhood || a.district,
-      a.city || a.town || a.village,
+      city,
       a.state_code || a.state,
     ].filter(Boolean)
-    return parts.join(' - ') || data.display_name?.split(',').slice(0, 3).join(',') || 'Endereço desconhecido'
+    const address = parts.join(' - ') || data.display_name?.split(',').slice(0, 3).join(',') || 'Endereço desconhecido'
+    return { address, city }
   } catch {
-    return `${lat.toFixed(5)}, ${lng.toFixed(5)}`
+    return { address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`, city: '' }
   }
 }
 
@@ -91,25 +93,25 @@ export function MapPicker({ onSelect, initialCoords, initialAddress }: MapPicker
   const handleMapClick = useCallback(async (coords: Coords) => {
     setMarkerPos(coords)
     setIsGeocoding(true)
-    const addr = await reverseGeocode(coords.lat, coords.lng)
+    const { address: addr, city } = await reverseGeocode(coords.lat, coords.lng)
     setAddress(addr)
     setSearchQuery(addr)
     setIsGeocoding(false)
-    onSelect(coords, addr)
+    onSelect(coords, addr, city)
   }, [onSelect])
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSearch = async (e: React.SyntheticEvent) => {
+    e.preventDefault?.()
     if (!searchQuery.trim()) return
     setIsSearching(true)
     const coords = await forwardGeocode(searchQuery)
     if (coords) {
       setMarkerPos(coords)
       setRecenterTo(coords)
-      const addr = await reverseGeocode(coords.lat, coords.lng)
+      const { address: addr, city } = await reverseGeocode(coords.lat, coords.lng)
       setAddress(addr)
       setSearchQuery(addr)
-      onSelect(coords, addr)
+      onSelect(coords, addr, city)
     }
     setIsSearching(false)
   }
@@ -122,10 +124,10 @@ export function MapPicker({ onSelect, initialCoords, initialAddress }: MapPicker
         const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude }
         setMarkerPos(coords)
         setRecenterTo(coords)
-        const addr = await reverseGeocode(coords.lat, coords.lng)
+        const { address: addr, city } = await reverseGeocode(coords.lat, coords.lng)
         setAddress(addr)
         setSearchQuery(addr)
-        onSelect(coords, addr)
+        onSelect(coords, addr, city)
         setLocating(false)
       },
       () => setLocating(false),

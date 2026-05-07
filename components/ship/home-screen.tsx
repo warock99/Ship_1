@@ -5,11 +5,11 @@ import { motion } from 'framer-motion'
 import { useShip } from './ship-provider'
 import { BarCard } from './bar-card'
 import { BottomNav } from './bottom-nav'
-import { Ship, MapPin, Search, SlidersHorizontal, LocateFixed, Loader2 } from 'lucide-react'
+import { Ship, MapPin, Search, SlidersHorizontal, LocateFixed, Loader2, Navigation } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 
 export function HomeScreen() {
-  const { barsWithDistance, locationCity, locationLoading, requestLocation } = useShip()
+  const { barsWithDistance, locationCity, locationLoading, requestLocation, userLocation } = useShip()
   const [searchQuery, setSearchQuery] = useState('')
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list')
 
@@ -18,6 +18,8 @@ export function HomeScreen() {
       bar.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       bar.address.toLowerCase().includes(searchQuery.toLowerCase())
   )
+
+  const hasLocation = !!userLocation
 
   return (
     <div className="min-h-screen pb-20">
@@ -104,9 +106,63 @@ export function HomeScreen() {
             transition={{ delay: 0.1 }}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold">Bares próximos</h2>
+              <h2 className="text-lg font-semibold">
+                {hasLocation ? `Bares em ${locationCity.split(',')[0]}` : 'Bares próximos'}
+              </h2>
               <span className="text-sm text-muted-foreground">{filteredBars.length} encontrados</span>
             </div>
+
+            {/* No location granted */}
+            {!hasLocation && !locationLoading && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex items-start gap-3 px-4 py-3.5 rounded-xl bg-primary/10 border border-primary/20 mb-1"
+              >
+                <Navigation className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-sm font-semibold">Ative a localização</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Para ver apenas bares da sua cidade, permita o acesso à sua localização.
+                  </p>
+                </div>
+                <button
+                  onClick={requestLocation}
+                  className="text-xs font-semibold text-primary hover:opacity-80 transition-opacity flex-shrink-0 mt-0.5"
+                >
+                  Ativar
+                </button>
+              </motion.div>
+            )}
+
+            {/* City filtering active but no bars found */}
+            {hasLocation && filteredBars.length === 0 && !searchQuery && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex flex-col items-center py-12 text-center"
+              >
+                <MapPin className="w-12 h-12 text-muted-foreground/30 mb-3" />
+                <p className="text-base font-semibold text-muted-foreground">
+                  Nenhum bar encontrado em {locationCity.split(',')[0]}
+                </p>
+                <p className="text-sm text-muted-foreground/70 mt-1">
+                  Ainda não há bares cadastrados na sua cidade.
+                </p>
+              </motion.div>
+            )}
+
+            {/* Search returned nothing */}
+            {filteredBars.length === 0 && searchQuery && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex flex-col items-center py-12 text-center"
+              >
+                <Search className="w-12 h-12 text-muted-foreground/30 mb-3" />
+                <p className="text-sm text-muted-foreground">Nenhum bar encontrado para "{searchQuery}"</p>
+              </motion.div>
+            )}
 
             <div className="space-y-3">
               {filteredBars.map((bar, index) => (

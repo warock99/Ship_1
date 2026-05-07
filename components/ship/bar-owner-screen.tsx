@@ -37,6 +37,7 @@ const MapPicker = dynamic(
 interface BarData {
   name: string
   address: string
+  city: string
   description: string
   capacity: string
   phone: string
@@ -56,6 +57,7 @@ export function BarOwnerScreen() {
   const [form, setForm] = useState<BarData>({
     name: barOwnerBar?.name ?? '',
     address: barOwnerBar?.address ?? '',
+    city: barOwnerBar?.city ?? '',
     description: barOwnerBar?.description ?? '',
     capacity: barOwnerBar?.capacity ?? '',
     phone: barOwnerBar?.phone ?? '',
@@ -84,8 +86,8 @@ export function BarOwnerScreen() {
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
-  const handleMapSelect = (coords: { lat: number; lng: number }, address: string) => {
-    setForm((prev) => ({ ...prev, coordinates: coords, address }))
+  const handleMapSelect = (coords: { lat: number; lng: number }, address: string, city: string) => {
+    setForm((prev) => ({ ...prev, coordinates: coords, address, city }))
   }
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -261,6 +263,7 @@ export function BarOwnerScreen() {
                   setForm({
                     name: barOwnerBar.name,
                     address: barOwnerBar.address,
+                    city: barOwnerBar.city,
                     description: barOwnerBar.description,
                     capacity: barOwnerBar.capacity,
                     phone: barOwnerBar.phone,
