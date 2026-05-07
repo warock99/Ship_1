@@ -9,14 +9,21 @@ import { mockUsers } from '@/lib/mock-data'
 import { MessageCircle, Anchor, Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 
+const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&h=500&fit=crop'
+
 export function ShipsScreen() {
-  const { matches, setCurrentScreen, setSelectedMatchId } = useShip()
+  const { matches, setCurrentScreen, setSelectedMatchId, user, knownUsers } = useShip()
   const [searchQuery, setSearchQuery] = useState('')
 
   const matchesWithUsers = matches
     .map((match) => {
-      const otherUserId = match.users.find((id) => id !== 'current-user')
-      const otherUser = mockUsers.find((u) => u.id === otherUserId)
+      const otherUserId = match.users.find((id) => id !== user.id && id !== 'current-user')
+      const otherUser =
+        (otherUserId ? knownUsers[otherUserId] : undefined) ||
+        mockUsers.find((u) => u.id === otherUserId)
+      if (otherUser && !otherUser.photo) {
+        return { ...match, otherUser: { ...otherUser, photo: DEFAULT_PHOTO } }
+      }
       return { ...match, otherUser }
     })
     .filter((m) => m.otherUser)
@@ -151,12 +158,16 @@ export function ShipsScreen() {
                       {match.lastMessage ? (
                         <p
                           className={`text-sm truncate ${
-                            !match.lastMessage.read && match.lastMessage.senderId !== 'current-user'
+                            !match.lastMessage.read &&
+                            match.lastMessage.senderId !== user.id &&
+                            match.lastMessage.senderId !== 'current-user'
                               ? 'text-foreground font-medium'
                               : 'text-muted-foreground'
                           }`}
                         >
-                          {match.lastMessage.senderId === 'current-user' && 'Você: '}
+                          {(match.lastMessage.senderId === user.id ||
+                            match.lastMessage.senderId === 'current-user') &&
+                            'Você: '}
                           {match.lastMessage.content}
                         </p>
                       ) : (
@@ -168,6 +179,7 @@ export function ShipsScreen() {
 
                     {match.lastMessage &&
                       !match.lastMessage.read &&
+                      match.lastMessage.senderId !== user.id &&
                       match.lastMessage.senderId !== 'current-user' && (
                         <span className="w-3 h-3 bg-primary rounded-full flex-shrink-0" />
                       )}

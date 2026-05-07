@@ -26,34 +26,28 @@ export function SwipeCard({ users, onMatch, onClose }: SwipeCardProps) {
   const rotate = useTransform(x, [-200, 200], [-15, 15])
   const opacity = useTransform(x, [-200, -100, 0, 100, 200], [0.5, 1, 1, 1, 0.5])
   
-  // Action indicators
   const likeOpacity = useTransform(x, [0, 100], [0, 1])
   const nopeOpacity = useTransform(x, [-100, 0], [1, 0])
 
   const handleDragEnd = useCallback((_: unknown, info: PanInfo) => {
     const threshold = 100
-    
     if (info.offset.x > threshold) {
-      // Liked
       setExitX(300)
       handleLike()
     } else if (info.offset.x < -threshold) {
-      // Passed
       setExitX(-300)
       handlePass()
     }
   }, [currentIndex])
 
-  const handleLike = () => {
+  const handleLike = async () => {
     if (!currentUser) return
-    
-    const isMatch = likeUser(currentUser.id)
+    const isMatch = await likeUser(currentUser.id)
     if (isMatch) {
       onMatch(currentUser)
     } else {
       toast.success(`Você curtiu ${currentUser.name}!`)
     }
-    
     setTimeout(() => {
       setExitX(0)
       setCurrentIndex(prev => prev + 1)
@@ -62,9 +56,7 @@ export function SwipeCard({ users, onMatch, onClose }: SwipeCardProps) {
 
   const handlePass = () => {
     if (!currentUser) return
-    
     passUser(currentUser.id)
-    
     setTimeout(() => {
       setExitX(0)
       setCurrentIndex(prev => prev + 1)
@@ -107,7 +99,6 @@ export function SwipeCard({ users, onMatch, onClose }: SwipeCardProps) {
 
   return (
     <div className="relative">
-      {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <button
           onClick={onClose}
@@ -121,9 +112,7 @@ export function SwipeCard({ users, onMatch, onClose }: SwipeCardProps) {
         <div className="w-10" />
       </div>
 
-      {/* Cards stack */}
       <div className="relative h-[480px]">
-        {/* Next card (background) */}
         {nextUser && (
           <div className="absolute inset-0 scale-95 opacity-50">
             <div className="w-full h-full rounded-3xl overflow-hidden bg-card">
@@ -137,7 +126,6 @@ export function SwipeCard({ users, onMatch, onClose }: SwipeCardProps) {
           </div>
         )}
 
-        {/* Current card */}
         <AnimatePresence mode="wait">
           {currentUser && (
             <motion.div
@@ -160,10 +148,8 @@ export function SwipeCard({ users, onMatch, onClose }: SwipeCardProps) {
                   className="object-cover pointer-events-none"
                 />
                 
-                {/* Gradient overlay */}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
                 
-                {/* Like indicator */}
                 <motion.div
                   className="absolute top-6 right-6 bg-ship-success text-white px-4 py-2 rounded-lg font-bold text-lg border-2 border-white rotate-12"
                   style={{ opacity: likeOpacity }}
@@ -171,7 +157,6 @@ export function SwipeCard({ users, onMatch, onClose }: SwipeCardProps) {
                   LIKE
                 </motion.div>
                 
-                {/* Nope indicator */}
                 <motion.div
                   className="absolute top-6 left-6 bg-destructive text-white px-4 py-2 rounded-lg font-bold text-lg border-2 border-white -rotate-12"
                   style={{ opacity: nopeOpacity }}
@@ -179,7 +164,6 @@ export function SwipeCard({ users, onMatch, onClose }: SwipeCardProps) {
                   NOPE
                 </motion.div>
 
-                {/* User info */}
                 <div className="absolute bottom-0 left-0 right-0 p-6">
                   <div className="flex items-end justify-between">
                     <div>
@@ -196,7 +180,6 @@ export function SwipeCard({ users, onMatch, onClose }: SwipeCardProps) {
                     </div>
                   </div>
 
-                  {/* Interests */}
                   <div className="flex flex-wrap gap-2 mt-3">
                     {currentUser.interests.map((interest) => (
                       <span
@@ -214,7 +197,6 @@ export function SwipeCard({ users, onMatch, onClose }: SwipeCardProps) {
         </AnimatePresence>
       </div>
 
-      {/* Action buttons */}
       <div className="flex items-center justify-center gap-6 mt-6">
         <motion.button
           onClick={handleButtonPass}

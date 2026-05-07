@@ -1,8 +1,14 @@
 'use client'
 
-import { createContext, useContext, useState, useCallback, useEffect, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo, type ReactNode } from 'react'
 import type { User, Bar, Match, Message } from '@/lib/types'
 import { mockUsers, mockBars, mockMatches, mockMessages } from '@/lib/mock-data'
+
+const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&h=500&fit=crop'
+
+function isDbId(id: string): boolean {
+  return id.length === 36 && id.includes('-')
+}
 
 async function fetchBarsFromDB(): Promise<Bar[]> {
   try {
@@ -75,6 +81,7 @@ interface ShipContextType {
   selectedBar: Bar | null
   isInRoom: boolean
   usersInRoom: User[]
+  knownUsers: Record<string, User>
   selectBar: (barId: string) => void
   enterRoom: () => void
   exitRoom: () => void
@@ -82,7 +89,7 @@ interface ShipContextType {
   matches: Match[]
   likedUsers: string[]
   passedUsers: string[]
-  likeUser: (userId: string) => void
+  likeUser: (userId: string) => Promise<boolean>
   passUser: (userId: string) => void
   checkMatch: (userId: string) => boolean
 
@@ -178,6 +185,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   const [currentBar, setCurrentBar] = useState<Bar | null>(null)
   const [isInRoom, setIsInRoom] = useState(false)
   const [usersInRoom, setUsersInRoom] = useState<User[]>([])
+  const [knownUsers, setKnownUsers] = useState<Record<string, User>>({})
   const [dbBars, setDbBars] = useState<Bar[]>([])
   const [matches, setMatches] = useState<Match[]>(mockMatches)
   const [likedUsers, setLikedUsers] = useState<string[]>([])
@@ -193,6 +201,18 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     notifications: { matches: true, messages: true, nearbyBars: true, marketing: false },
     privacy: { showOnlineStatus: true, showDistance: true, showAge: true },
   })
+
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const userRef = useRef(user)
+  const currentBarRef = useRef(currentBar)
+  useEffect(() => { userRef.current = user }, [user])
+  useEffect(() => { currentBarRef.current = currentBar }, [currentBar])
+
+  useEffect(() => {
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current)
+    }
+  }, [])
 
   const requestLocation = useCallback(() => {
     if (typeof window === 'undefined' || !navigator.geolocation) return
@@ -235,10 +255,57 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const loadMatchesFromDB = useCallback(async (userId: string) => {
+    if (!isDbId(userId)) return
+    try {
+      const res = await fetch(`/api/matches/${userId}`)
+      if (!res.ok) return
+      const data = await res.json()
+      if (data.matches && data.matches.length > 0) {
+        const dbMatches: Match[] = data.matches.map((m: { id: string; users: [string, string]; createdAt: string }) => ({
+          id: m.id,
+          users: m.users,
+          createdAt: new Date(m.createdAt),
+        }))
+        setMatches(dbMatches)
+        const users: Record<string, User> = {}
+        data.matches.forEach((m: { otherUser?: User }) => {
+          if (m.otherUser) {
+            users[m.otherUser.id] = {
+              ...m.otherUser,
+              photo: m.otherUser.photo || DEFAULT_PHOTO,
+            }
+          }
+        })
+        setKnownUsers((prev) => ({ ...prev, ...users }))
+      }
+    } catch {}
+  }, [])
+
+  const fetchRoomUsers = useCallback(async (barId: string, userId: string) => {
+    if (!isDbId(barId)) {
+      setUsersInRoom(mockUsers.filter((u) => u.id !== userId))
+      return
+    }
+    try {
+      const res = await fetch(`/api/bars/${barId}/users?currentUserId=${userId}`)
+      if (!res.ok) return
+      const data = await res.json()
+      const users: User[] = (data.users || []).map((u: User) => ({
+        ...u,
+        photo: u.photo || DEFAULT_PHOTO,
+      }))
+      setUsersInRoom(users)
+      const map: Record<string, User> = {}
+      users.forEach((u) => { map[u.id] = u })
+      setKnownUsers((prev) => ({ ...prev, ...map }))
+    } catch {}
+  }, [])
+
   const ownerBarAsBar: Bar | null = useMemo(() => {
     if (!barOwnerBar || !barOwnerBar.isOpen || !barOwnerBar.coordinates) return null
     return {
-      id: 'owner-bar',
+      id: barOwnerBar.barId || 'owner-bar',
       name: barOwnerBar.name,
       address: barOwnerBar.address,
       city: barOwnerBar.city || '',
@@ -255,7 +322,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
 
   const allBars: Bar[] = useMemo(() => {
     if (!ownerBarAsBar) return baseBars
-    const without = baseBars.filter((b) => b.id !== 'owner-bar')
+    const without = baseBars.filter((b) => b.id !== ownerBarAsBar.id)
     return [ownerBarAsBar, ...without]
   }, [ownerBarAsBar, baseBars])
 
@@ -289,11 +356,14 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     })
     const data = await res.json()
     if (!res.ok) throw new Error(data.error || 'Erro ao entrar.')
-    setUser({ ...defaultUser, ...data.user })
+    const loggedUser = { ...defaultUser, ...data.user }
+    setUser(loggedUser)
     setIsBarOwner(false)
     setIsAuthenticated(true)
+    setMatches([])
     setCurrentScreen('home')
-  }, [])
+    loadMatchesFromDB(loggedUser.id)
+  }, [loadMatchesFromDB])
 
   const loginAsBar = useCallback(async (email: string, password: string) => {
     const res = await fetch('/api/auth/login-bar', {
@@ -339,9 +409,11 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     })
     const json = await res.json()
     if (!res.ok) throw new Error(json.error || 'Erro ao criar conta.')
-    setUser({ ...defaultUser, ...json.user })
+    const newUser = { ...defaultUser, ...json.user }
+    setUser(newUser)
     setIsBarOwner(false)
     setIsAuthenticated(true)
+    setMatches([])
     setCurrentScreen('home')
   }, [])
 
@@ -390,12 +462,25 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(() => {
+    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
+    const bar = currentBarRef.current
+    const uid = userRef.current.id
+    if (bar && isDbId(bar.id) && isDbId(uid)) {
+      fetch('/api/bars/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: uid, barId: bar.id }),
+      }).catch(() => {})
+    }
     setIsAuthenticated(false)
     setIsBarOwner(false)
     setBarOwnerBar(null)
     setCurrentBar(null)
     setIsInRoom(false)
     setUser(defaultUser)
+    setUsersInRoom([])
+    setKnownUsers({})
+    setMatches(mockMatches)
     setCurrentScreen('login')
   }, [])
 
@@ -437,20 +522,55 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   const selectBar = useCallback(
     (barId: string) => {
       const bar = allBars.find((b) => b.id === barId)
-      if (bar) {
-        setSelectedBar(bar)
-        setUsersInRoom(mockUsers.filter((u) => u.id !== user.id))
-        setCurrentScreen('bar')
+      if (!bar) return
+      setSelectedBar(bar)
+      if (isDbId(barId)) {
+        fetchRoomUsers(barId, userRef.current.id)
+      } else {
+        setUsersInRoom(mockUsers.filter((u) => u.id !== userRef.current.id))
       }
+      setCurrentScreen('bar')
     },
-    [user.id, allBars]
+    [allBars, fetchRoomUsers]
   )
 
   const enterRoom = useCallback(() => {
-    if (selectedBar) { setCurrentBar(selectedBar); setIsInRoom(true) }
-  }, [selectedBar])
+    const bar = selectedBar
+    if (!bar) return
+    setCurrentBar(bar)
+    setIsInRoom(true)
+
+    const uid = userRef.current.id
+
+    if (isDbId(bar.id) && isDbId(uid)) {
+      fetch('/api/bars/checkin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: uid, barId: bar.id }),
+      }).catch(() => {})
+    }
+
+    fetchRoomUsers(bar.id, uid)
+
+    if (pollRef.current) clearInterval(pollRef.current)
+    pollRef.current = setInterval(() => {
+      fetchRoomUsers(bar.id, userRef.current.id)
+    }, 8000)
+  }, [selectedBar, fetchRoomUsers])
 
   const exitRoom = useCallback(() => {
+    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
+
+    const bar = currentBarRef.current
+    const uid = userRef.current.id
+    if (bar && isDbId(bar.id) && isDbId(uid)) {
+      fetch('/api/bars/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: uid, barId: bar.id }),
+      }).catch(() => {})
+    }
+
     setIsInRoom(false)
     setCurrentBar(null)
     setSelectedBar(null)
@@ -468,18 +588,50 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const likeUser = useCallback(
-    (userId: string) => {
+    async (userId: string): Promise<boolean> => {
       setLikedUsers((prev) => [...prev, userId])
-      const isMatch = Math.random() > 0.5
-      if (isMatch) {
-        const matchedUser = mockUsers.find((u) => u.id === userId)
-        if (matchedUser) {
-          const newMatch: Match = { id: `match-${Date.now()}`, users: [user.id, userId], createdAt: new Date() }
-          setMatches((prev) => [...prev, newMatch])
+
+      const uid = userRef.current.id
+
+      if (!isDbId(uid) || !isDbId(userId)) {
+        const isMatch = Math.random() > 0.5
+        if (isMatch) {
+          const matchedUser = mockUsers.find((u) => u.id === userId)
+          if (matchedUser) {
+            const newMatch: Match = { id: `match-${Date.now()}`, users: [uid || 'current-user', userId], createdAt: new Date() }
+            setMatches((prev) => [...prev, newMatch])
+          }
         }
+        return isMatch
+      }
+
+      try {
+        const res = await fetch('/api/likes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ likerId: uid, likedId: userId, barId: currentBarRef.current?.id }),
+        })
+        const data = await res.json()
+        if (data.isMatch && data.matchId) {
+          if (data.otherUser) {
+            setKnownUsers((prev) => ({
+              ...prev,
+              [data.otherUser.id]: { ...data.otherUser, photo: data.otherUser.photo || DEFAULT_PHOTO },
+            }))
+          }
+          const newMatch: Match = { id: data.matchId, users: [uid, userId], createdAt: new Date() }
+          setMatches((prev) => {
+            if (prev.some((m) => m.id === data.matchId)) return prev
+            return [...prev, newMatch]
+          })
+          return true
+        }
+        return false
+      } catch {
+        return false
       }
     },
-    [user.id]
+    []
   )
 
   const passUser = useCallback((userId: string) => {
@@ -496,7 +648,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
       const newMessage: Message = {
         id: `msg-${Date.now()}`,
         matchId,
-        senderId: user.id,
+        senderId: userRef.current.id || 'current-user',
         content,
         createdAt: new Date(),
         read: false,
@@ -504,7 +656,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
       setMessages((prev) => [...prev, newMessage])
       setMatches((prev) => prev.map((m) => (m.id === matchId ? { ...m, lastMessage: newMessage } : m)))
     },
-    [user.id]
+    []
   )
 
   const getMessagesForMatch = useCallback(
@@ -531,6 +683,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
         selectedBar,
         isInRoom,
         usersInRoom,
+        knownUsers,
         selectBar,
         enterRoom,
         exitRoom,
