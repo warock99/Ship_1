@@ -5,7 +5,8 @@ import { motion } from 'framer-motion'
 import { useShip } from './ship-provider'
 import { BarCard } from './bar-card'
 import { BottomNav } from './bottom-nav'
-import { Ship, MapPin, Search, SlidersHorizontal, LocateFixed, Loader2, Navigation } from 'lucide-react'
+import { MapPin, Search, SlidersHorizontal, LocateFixed, Loader2, Navigation } from 'lucide-react'
+import { ShipHeartLogo } from './ship-heart-logo'
 import { Input } from '@/components/ui/input'
 
 export function HomeScreen() {
@@ -32,7 +33,7 @@ export function HomeScreen() {
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center">
-                <Ship className="w-5 h-5 text-primary-foreground" />
+                <ShipHeartLogo size={26} />
               </div>
               <div>
                 <h1 className="text-lg font-bold">Ship</h1>

@@ -6,7 +6,8 @@ import Image from 'next/image'
 import { useShip } from './ship-provider'
 import { BottomNav } from './bottom-nav'
 import { mockUsers } from '@/lib/mock-data'
-import { MessageCircle, Anchor, Search } from 'lucide-react'
+import { MessageCircle, Search } from 'lucide-react'
+import { ShipHeartLogo } from './ship-heart-logo'
 import { Input } from '@/components/ui/input'
 
 const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&h=500&fit=crop'
@@ -47,7 +48,7 @@ export function ShipsScreen() {
         <div className="px-4 py-4">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-10 h-10 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center">
-              <Anchor className="w-5 h-5 text-primary-foreground" />
+              <ShipHeartLogo size={26} />
             </div>
             <div>
               <h1 className="text-xl font-bold">Ships</h1>
@@ -193,7 +194,7 @@ export function ShipsScreen() {
                 animate={{ opacity: 1, scale: 1 }}
               >
                 <div className="w-20 h-20 bg-muted rounded-full flex items-center justify-center mb-4">
-                  <Anchor className="w-10 h-10 text-muted-foreground" />
+                  <ShipHeartLogo size={40} className="opacity-40" />
                 </div>
                 <h3 className="text-lg font-semibold mb-2">Nenhum ship ainda</h3>
                 <p className="text-muted-foreground text-center text-sm">

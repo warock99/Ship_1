@@ -2,19 +2,34 @@
 
 import { motion } from 'framer-motion'
 import { useShip } from './ship-provider'
-import { Home, User, Anchor } from 'lucide-react'
+import { Home, User } from 'lucide-react'
+import { ShipHeartLogo } from './ship-heart-logo'
 
-const navItems = [
-  { icon: Home, label: 'Início', screen: 'home' as const },
-  { icon: Anchor, label: 'Ships', screen: 'ships' as const },
-  { icon: User, label: 'Perfil', screen: 'profile' as const },
+type NavScreen = 'home' | 'ships' | 'profile'
+
+const navItems: { label: string; screen: NavScreen }[] = [
+  { label: 'Início', screen: 'home' },
+  { label: 'Ships', screen: 'ships' },
+  { label: 'Perfil', screen: 'profile' },
 ]
 
+function NavIcon({ screen, isActive }: { screen: NavScreen; isActive: boolean }) {
+  if (screen === 'home') return <Home className={`w-6 h-6 ${isActive ? 'fill-primary/20' : ''}`} />
+  if (screen === 'ships') return (
+    <div className={isActive ? 'opacity-100' : 'opacity-50'}>
+      <ShipHeartLogo size={24} />
+    </div>
+  )
+  return <User className={`w-6 h-6 ${isActive ? 'fill-primary/20' : ''}`} />
+}
+
 export function BottomNav() {
-  const { currentScreen, setCurrentScreen, matches } = useShip()
+  const { currentScreen, setCurrentScreen, matches, user } = useShip()
 
   const unreadCount = matches.filter(
-    (m) => m.lastMessage && !m.lastMessage.read && m.lastMessage.senderId !== 'current-user'
+    (m) => m.lastMessage && !m.lastMessage.read &&
+      m.lastMessage.senderId !== user.id &&
+      m.lastMessage.senderId !== 'current-user'
   ).length
 
   return (
@@ -25,9 +40,9 @@ export function BottomNav() {
       transition={{ delay: 0.2 }}
     >
       <div className="flex items-center justify-around px-4 py-2 max-w-md mx-auto">
-        {navItems.map(({ icon: Icon, label, screen }) => {
+        {navItems.map(({ label, screen }) => {
           const isActive = currentScreen === screen
-          const showBadge = screen === 'chat' && unreadCount > 0
+          const showBadge = screen === 'ships' && unreadCount > 0
 
           return (
             <motion.button
@@ -39,7 +54,7 @@ export function BottomNav() {
               whileTap={{ scale: 0.9 }}
             >
               <div className="relative">
-                <Icon className={`w-6 h-6 ${isActive ? 'fill-primary/20' : ''}`} />
+                <NavIcon screen={screen} isActive={isActive} />
                 {showBadge && (
                   <motion.span
                     initial={{ scale: 0 }}

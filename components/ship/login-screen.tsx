@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useShip } from './ship-provider'
-import { Ship, Eye, EyeOff, Mail, Lock, User, Store, AlertCircle } from 'lucide-react'
+import { Eye, EyeOff, Mail, Lock, User, Store, AlertCircle } from 'lucide-react'
+import { ShipHeartLogo } from './ship-heart-logo'
 
 export function LoginScreen() {
   const { login, loginAsBar, setCurrentScreen } = useShip()
@@ -62,7 +63,7 @@ export function LoginScreen() {
           transition={{ delay: 0.2, duration: 0.5 }}
         >
           <div className="w-20 h-20 bg-gradient-to-br from-primary to-accent rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-primary/25">
-            <Ship className="w-10 h-10 text-primary-foreground" />
+            <ShipHeartLogo size={44} />
           </div>
           <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
             Ship

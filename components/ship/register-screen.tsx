@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useShip } from './ship-provider'
-import { Ship, ArrowLeft, ArrowRight, User, Mail, Lock, Calendar, Heart, Check, AlertCircle } from 'lucide-react'
+import { ArrowLeft, ArrowRight, User, Mail, Lock, Calendar, Heart, Check, AlertCircle } from 'lucide-react'
+import { ShipHeartLogo } from './ship-heart-logo'
 
 const interests = [
   'Música', 'Viagens', 'Fotografia', 'Cerveja', 'Vinhos', 'Coquetel',
@@ -100,7 +101,7 @@ export function RegisterScreen() {
           <p className="text-sm text-muted-foreground">Passo {step} de 3</p>
         </div>
         <div className="w-14 h-14 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center">
-          <Ship className="w-7 h-7 text-primary-foreground" />
+          <ShipHeartLogo size={34} />
         </div>
       </motion.div>
 
