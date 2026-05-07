@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import type { User, Bar, Match, Message } from '@/lib/types'
 import { mockUsers, mockBars, mockMatches, mockMessages, currentUser } from '@/lib/mock-data'
 
@@ -187,17 +187,39 @@ export function ShipProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { requestLocation() }, [requestLocation])
 
-  const barsWithDistance = userLocation
-    ? mockBars
-        .map((bar) => ({
-          ...bar,
-          distance:
-            Math.round(
-              haversineKm(userLocation.lat, userLocation.lng, bar.coordinates.lat, bar.coordinates.lng) * 10
-            ) / 10,
-        }))
-        .sort((a, b) => a.distance - b.distance)
-    : mockBars
+  // Convert barOwnerBar → Bar so it appears in the list for regular users
+  const ownerBarAsBar: Bar | null = useMemo(() => {
+    if (!barOwnerBar || !barOwnerBar.isOpen || !barOwnerBar.coordinates) return null
+    return {
+      id: 'owner-bar',
+      name: barOwnerBar.name,
+      address: barOwnerBar.address,
+      distance: 0,
+      photo: barOwnerBar.photo || 'https://images.unsplash.com/photo-1572116469696-31de0f17cc34?w=600&h=400&fit=crop',
+      usersOnline: barOwnerBar.usersOnline,
+      coordinates: barOwnerBar.coordinates,
+    }
+  }, [barOwnerBar])
+
+  const allBars: Bar[] = useMemo(() => {
+    if (!ownerBarAsBar) return mockBars
+    // Replace if already there (by id), otherwise prepend
+    const without = mockBars.filter((b) => b.id !== 'owner-bar')
+    return [ownerBarAsBar, ...without]
+  }, [ownerBarAsBar])
+
+  const barsWithDistance = useMemo(() => {
+    if (!userLocation) return allBars
+    return allBars
+      .map((bar) => ({
+        ...bar,
+        distance:
+          Math.round(
+            haversineKm(userLocation.lat, userLocation.lng, bar.coordinates.lat, bar.coordinates.lng) * 10
+          ) / 10,
+      }))
+      .sort((a, b) => a.distance - b.distance)
+  }, [userLocation, allBars])
 
   const login = useCallback(async (_email: string, _password: string) => {
     await new Promise((resolve) => setTimeout(resolve, 1000))
@@ -212,13 +234,14 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     setIsAuthenticated(true)
     // Demo bar pre-loaded for demo login
     setBarOwnerBar({
-      name: 'Meu Bar',
-      address: 'Rua Exemplo, 123 - São Paulo',
+      name: 'Meu Bar Demo',
+      address: 'Rua Augusta, 2000 - São Paulo',
       description: 'Um bar incrível com ótimas drinks e música ao vivo.',
       capacity: '120',
       phone: '(11) 99999-9999',
       category: 'Bar',
       photo: 'https://images.unsplash.com/photo-1572116469696-31de0f17cc34?w=600&h=400&fit=crop',
+      coordinates: { lat: -23.5530, lng: -46.6420 },
       isOpen: true,
       usersOnline: 12,
       shipsToday: 7,
@@ -267,14 +290,14 @@ export function ShipProvider({ children }: { children: ReactNode }) {
 
   const selectBar = useCallback(
     (barId: string) => {
-      const bar = mockBars.find((b) => b.id === barId)
+      const bar = allBars.find((b) => b.id === barId)
       if (bar) {
         setSelectedBar(bar)
         setUsersInRoom(mockUsers.filter((u) => u.id !== user.id))
         setCurrentScreen('bar')
       }
     },
-    [user.id]
+    [user.id, allBars]
   )
 
   const enterRoom = useCallback(() => {
@@ -375,7 +398,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
         getMessagesForMatch,
         selectedMatchId,
         setSelectedMatchId,
-        bars: mockBars,
+        bars: allBars,
         barsWithDistance,
         settings,
         updateSettings,
