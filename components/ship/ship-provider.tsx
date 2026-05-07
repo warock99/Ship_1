@@ -214,6 +214,36 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('ship_session')
+      if (!saved) return
+      const session = JSON.parse(saved)
+      if (!session?.user?.id) return
+      setUser(session.user)
+      setIsAuthenticated(true)
+      if (session.isBarOwner && session.barOwnerBar) {
+        setIsBarOwner(true)
+        setBarOwnerBar(session.barOwnerBar)
+        setCurrentScreen('bar-owner')
+      } else {
+        setCurrentScreen('home')
+        loadMatchesFromDB(session.user.id)
+      }
+    } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    try {
+      if (isAuthenticated) {
+        localStorage.setItem('ship_session', JSON.stringify({ user, isBarOwner, barOwnerBar }))
+      } else {
+        localStorage.removeItem('ship_session')
+      }
+    } catch {}
+  }, [isAuthenticated, user, isBarOwner, barOwnerBar])
+
   const requestLocation = useCallback(() => {
     if (typeof window === 'undefined' || !navigator.geolocation) return
     setLocationLoading(true)

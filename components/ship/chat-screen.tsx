@@ -14,15 +14,18 @@ interface ChatScreenProps {
   onBack?: () => void
 }
 
+const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&h=500&fit=crop'
+
 export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
-  const { matches, getMessagesForMatch, sendMessage, user, selectedMatchId, setSelectedMatchId, setCurrentScreen } = useShip()
+  const { matches, getMessagesForMatch, sendMessage, user, knownUsers, selectedMatchId, setSelectedMatchId, setCurrentScreen } = useShip()
   const [newMessage, setNewMessage] = useState('')
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   const activeMatchId = propMatchId ?? selectedMatchId
   const match = matches.find((m) => m.id === activeMatchId)
-  const otherUserId = match?.users.find((id) => id !== 'current-user')
-  const otherUser = mockUsers.find((u) => u.id === otherUserId)
+  const otherUserId = match?.users.find((id) => id !== user.id && id !== 'current-user')
+  const otherUser = (otherUserId ? knownUsers[otherUserId] : undefined) ||
+    mockUsers.find((u) => u.id === otherUserId)
   const messages = getMessagesForMatch(activeMatchId ?? '')
 
   useEffect(() => {
@@ -94,7 +97,22 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
     )
   }
 
-  if (!match || !otherUser) return null
+  if (!match || !otherUser) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background px-4">
+        <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
+          <MessageCircle className="w-8 h-8 text-muted-foreground" />
+        </div>
+        <p className="text-muted-foreground text-center text-sm mb-4">Não foi possível carregar a conversa.</p>
+        <button
+          onClick={() => setCurrentScreen('ships')}
+          className="px-5 py-2.5 bg-secondary rounded-xl text-sm font-medium"
+        >
+          Voltar
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -156,7 +174,7 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
         >
           <div className="flex -space-x-4 mb-3">
             <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-primary">
-              <Image src={user.photo} alt={user.name} width={64} height={64} className="object-cover" />
+              <Image src={user.photo || DEFAULT_PHOTO} alt={user.name} width={64} height={64} className="object-cover" />
             </div>
             <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-accent">
               <Image src={otherUser.photo} alt={otherUser.name} width={64} height={64} className="object-cover" />
@@ -172,9 +190,9 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
 
         <AnimatePresence initial={false}>
           {messages.map((message, index) => {
-            const isOwn = message.senderId === 'current-user'
+            const isOwn = message.senderId === user.id || message.senderId === 'current-user'
             const showAvatar =
-              !isOwn && (index === 0 || messages[index - 1]?.senderId === 'current-user')
+              !isOwn && (index === 0 || messages[index - 1]?.senderId === user.id || messages[index - 1]?.senderId === 'current-user')
 
             return (
               <motion.div
