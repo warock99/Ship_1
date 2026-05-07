@@ -1,44 +1,89 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
 import { useShip } from './ship-provider'
 import { SwipeCard } from './swipe-card'
 import { MatchModal } from './match-modal'
-import { ArrowLeft, Users, MapPin, Wifi, Lock, UserRound } from 'lucide-react'
+import { ArrowLeft, Users, MapPin, Wifi, Lock, UserRound, AlertTriangle, Navigation } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { User } from '@/lib/types'
 
+const GEOFENCE_RADIUS_M = 300
+
+function haversineM(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000
+  const dLat = ((lat2 - lat1) * Math.PI) / 180
+  const dLon = ((lon2 - lon1) * Math.PI) / 180
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
 export function BarScreen() {
-  const { selectedBar, isInRoom, usersInRoom, enterRoom, exitRoom, likedUsers, passedUsers, setCurrentScreen } = useShip()
+  const {
+    selectedBar,
+    isInRoom,
+    usersInRoom,
+    enterRoom,
+    exitRoom,
+    likedUsers,
+    passedUsers,
+    setCurrentScreen,
+    userLocation,
+    requestLocation,
+  } = useShip()
+
   const [showSwipe, setShowSwipe] = useState(false)
   const [matchedUser, setMatchedUser] = useState<User | null>(null)
-  
-  // Filter out users already swiped
+  const [geoError, setGeoError] = useState<'no-location' | 'too-far' | null>(null)
+
   const availableUsers = usersInRoom.filter(
-    u => !likedUsers.includes(u.id) && !passedUsers.includes(u.id)
+    (u) => !likedUsers.includes(u.id) && !passedUsers.includes(u.id)
   )
+
+  const distanceToBar = useMemo(() => {
+    if (!userLocation || !selectedBar?.coordinates) return null
+    return haversineM(
+      userLocation.lat,
+      userLocation.lng,
+      selectedBar.coordinates.lat,
+      selectedBar.coordinates.lng
+    )
+  }, [userLocation, selectedBar])
+
+  const isNearBar = distanceToBar !== null && distanceToBar <= GEOFENCE_RADIUS_M
+
+  const handleEnterRoom = () => {
+    if (!userLocation) {
+      setGeoError('no-location')
+      requestLocation()
+      return
+    }
+    if (distanceToBar !== null && distanceToBar > GEOFENCE_RADIUS_M) {
+      setGeoError('too-far')
+      return
+    }
+    setGeoError(null)
+    enterRoom()
+  }
+
+  const handleEnterAnyway = () => {
+    setGeoError(null)
+    enterRoom()
+  }
 
   if (!selectedBar) return null
 
   return (
     <div className="min-h-screen relative">
-      {/* Header with bar info */}
-      <motion.header
-        className="relative h-48 overflow-hidden"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-      >
-        <Image
-          src={selectedBar.photo}
-          alt={selectedBar.name}
-          fill
-          className="object-cover"
-        />
+      {/* Header with bar photo */}
+      <motion.header className="relative h-48 overflow-hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+        <Image src={selectedBar.photo} alt={selectedBar.name} fill className="object-cover" />
         <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background" />
-        
-        {/* Back button */}
+
         <button
           onClick={exitRoom}
           className="absolute top-4 left-4 w-10 h-10 bg-background/80 backdrop-blur-sm rounded-full flex items-center justify-center z-10"
@@ -46,16 +91,29 @@ export function BarScreen() {
           <ArrowLeft className="w-5 h-5" />
         </button>
 
-        {/* Online indicator */}
         {isInRoom && (
           <div className="absolute top-4 right-4 bg-background/80 backdrop-blur-sm rounded-full px-3 py-1.5 flex items-center gap-2 z-10">
             <Wifi className="w-4 h-4 text-ship-online" />
             <span className="text-sm font-medium">Conectado</span>
           </div>
         )}
+
+        {/* Distance badge */}
+        {distanceToBar !== null && !isInRoom && (
+          <div className={`absolute bottom-16 right-4 backdrop-blur-sm rounded-full px-3 py-1.5 flex items-center gap-1.5 z-10 ${
+            isNearBar ? 'bg-ship-online/80' : 'bg-background/80'
+          }`}>
+            <Navigation className="w-3.5 h-3.5" />
+            <span className="text-xs font-medium">
+              {distanceToBar < 1000
+                ? `${Math.round(distanceToBar)}m`
+                : `${(distanceToBar / 1000).toFixed(1)}km`}
+            </span>
+          </div>
+        )}
       </motion.header>
 
-      {/* Bar info */}
+      {/* Bar info card */}
       <motion.div
         className="px-4 -mt-12 relative z-10"
         initial={{ opacity: 0, y: 20 }}
@@ -68,24 +126,15 @@ export function BarScreen() {
             <MapPin className="w-4 h-4" />
             <span>{selectedBar.address}</span>
           </div>
-          
+
           <div className="flex items-center justify-between pt-3 border-t border-border/50">
             <div className="flex items-center gap-2">
               {isInRoom ? (
                 <>
                   <div className="flex -space-x-2">
                     {usersInRoom.slice(0, 4).map((user) => (
-                      <div
-                        key={user.id}
-                        className="w-8 h-8 rounded-full border-2 border-card overflow-hidden"
-                      >
-                        <Image
-                          src={user.photo}
-                          alt={user.name}
-                          width={32}
-                          height={32}
-                          className="object-cover"
-                        />
+                      <div key={user.id} className="w-8 h-8 rounded-full border-2 border-card overflow-hidden">
+                        <Image src={user.photo} alt={user.name} width={32} height={32} className="object-cover" />
                       </div>
                     ))}
                     {usersInRoom.length > 4 && (
@@ -94,18 +143,13 @@ export function BarScreen() {
                       </div>
                     )}
                   </div>
-                  <span className="text-sm text-muted-foreground">
-                    {usersInRoom.length} pessoas aqui
-                  </span>
+                  <span className="text-sm text-muted-foreground">{usersInRoom.length} pessoas aqui</span>
                 </>
               ) : (
                 <>
                   <div className="flex -space-x-2">
                     {[...Array(Math.min(4, usersInRoom.length))].map((_, i) => (
-                      <div
-                        key={i}
-                        className="w-8 h-8 rounded-full border-2 border-card bg-secondary flex items-center justify-center"
-                      >
+                      <div key={i} className="w-8 h-8 rounded-full border-2 border-card bg-secondary flex items-center justify-center">
                         <UserRound className="w-4 h-4 text-muted-foreground" />
                       </div>
                     ))}
@@ -115,9 +159,7 @@ export function BarScreen() {
                       </div>
                     )}
                   </div>
-                  <span className="text-sm text-muted-foreground">
-                    {usersInRoom.length} pessoas aqui
-                  </span>
+                  <span className="text-sm text-muted-foreground">{usersInRoom.length} pessoas aqui</span>
                 </>
               )}
             </div>
@@ -134,13 +176,8 @@ export function BarScreen() {
       {/* Main content */}
       <div className="px-4 py-6">
         {!isInRoom ? (
-          /* Not in room - show locked preview */
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-          >
-            {/* Locked people preview */}
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+            {/* Locked preview */}
             <div className="mb-6">
               <h2 className="text-lg font-semibold mb-3">Pessoas no local</h2>
               <div className="grid grid-cols-2 gap-3">
@@ -162,40 +199,91 @@ export function BarScreen() {
                 ))}
               </div>
               {usersInRoom.length > 4 && (
-                <p className="text-center text-sm text-muted-foreground mt-3">
-                  +{usersInRoom.length - 4} pessoas
-                </p>
+                <p className="text-center text-sm text-muted-foreground mt-3">+{usersInRoom.length - 4} pessoas</p>
               )}
             </div>
 
-            {/* Info message */}
             <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 mb-4 flex gap-3">
               <Lock className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm font-medium">Entre no Ship para ver quem está aqui</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Ao entrar, você também fica visível para outras pessoas neste bar.
+                  Você precisa estar a menos de {GEOFENCE_RADIUS_M}m do bar.
                 </p>
               </div>
             </div>
 
-            {/* Enter room button */}
+            {/* Geo error feedback */}
+            <AnimatePresence>
+              {geoError && (
+                <motion.div
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  className="mb-4 rounded-xl border p-4 flex flex-col gap-3"
+                  style={{
+                    background: geoError === 'too-far' ? 'oklch(0.55 0.22 25 / 0.1)' : 'oklch(0.7 0.2 30 / 0.1)',
+                    borderColor: geoError === 'too-far' ? 'oklch(0.55 0.22 25 / 0.3)' : 'oklch(0.7 0.2 30 / 0.3)',
+                  }}
+                >
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle className="w-5 h-5 text-accent flex-shrink-0 mt-0.5" />
+                    <div>
+                      {geoError === 'no-location' ? (
+                        <>
+                          <p className="text-sm font-semibold">Localização necessária</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            Permita o acesso à sua localização para verificar se você está no bar.
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-sm font-semibold">Você está longe do bar</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            Você está a {Math.round(distanceToBar!)}m — precisa estar a menos de {GEOFENCE_RADIUS_M}m para entrar.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    onClick={handleEnterAnyway}
+                    className="w-full py-2 rounded-lg border border-border/50 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+                  >
+                    Entrar mesmo assim (modo demo)
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             <Button
-              onClick={enterRoom}
-              className="w-full h-14 bg-gradient-to-r from-primary to-accent hover:opacity-90 text-primary-foreground font-semibold text-lg rounded-xl"
+              onClick={handleEnterRoom}
+              className={`w-full h-14 text-primary-foreground font-semibold text-lg rounded-xl transition-all ${
+                isNearBar || !userLocation
+                  ? 'bg-gradient-to-r from-primary to-accent hover:opacity-90'
+                  : 'bg-secondary text-foreground hover:bg-secondary/80'
+              }`}
             >
-              <Users className="w-5 h-5 mr-2" />
-              Entrar no Ship
+              {!userLocation ? (
+                <>
+                  <Navigation className="w-5 h-5 mr-2" />
+                  Verificar localização
+                </>
+              ) : isNearBar ? (
+                <>
+                  <Users className="w-5 h-5 mr-2" />
+                  Entrar no Ship ✓
+                </>
+              ) : (
+                <>
+                  <MapPin className="w-5 h-5 mr-2" />
+                  Muito longe do bar
+                </>
+              )}
             </Button>
           </motion.div>
         ) : !showSwipe ? (
-          /* In room - show people */
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-          >
-            {/* People list preview */}
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
             <div className="mb-6">
               <h2 className="text-lg font-semibold mb-3">Pessoas no local</h2>
               <div className="grid grid-cols-2 gap-3">
@@ -207,12 +295,7 @@ export function BarScreen() {
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: 0.1 * index }}
                   >
-                    <Image
-                      src={user.photo}
-                      alt={user.name}
-                      fill
-                      className="object-cover"
-                    />
+                    <Image src={user.photo} alt={user.name} fill className="object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
                     <div className="absolute bottom-3 left-3 right-3">
                       <p className="text-white font-semibold">{user.name}, {user.age}</p>
@@ -228,7 +311,6 @@ export function BarScreen() {
               </div>
             </div>
 
-            {/* Start swipe button */}
             <Button
               onClick={() => setShowSwipe(true)}
               className="w-full h-14 bg-gradient-to-r from-primary to-accent hover:opacity-90 text-primary-foreground font-semibold text-lg rounded-xl"
@@ -237,11 +319,9 @@ export function BarScreen() {
               <Users className="w-5 h-5 mr-2" />
               Começar a dar match
             </Button>
-            
+
             {availableUsers.length === 0 && (
-              <p className="text-center text-sm text-muted-foreground mt-3">
-                Você já viu todas as pessoas aqui
-              </p>
+              <p className="text-center text-sm text-muted-foreground mt-3">Você já viu todas as pessoas aqui</p>
             )}
           </motion.div>
         ) : (
@@ -253,14 +333,13 @@ export function BarScreen() {
         )}
       </div>
 
-      {/* Match modal */}
       <AnimatePresence>
         {matchedUser && (
           <MatchModal
             user={matchedUser}
             onClose={() => {
               setMatchedUser(null)
-              setCurrentScreen('matches')
+              setCurrentScreen('ships')
             }}
             onKeepSwiping={() => setMatchedUser(null)}
           />

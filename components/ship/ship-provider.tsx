@@ -26,6 +26,7 @@ export interface BarOwnerData {
   phone: string
   category: string
   photo: string
+  coordinates: { lat: number; lng: number } | null
   isOpen: boolean
   usersOnline: number
   shipsToday: number
@@ -43,7 +44,7 @@ interface ShipContextType {
   updateProfile: (data: Partial<User>) => void
 
   barOwnerBar: BarOwnerData | null
-  registerBar: (data: Omit<BarOwnerData, 'isOpen' | 'usersOnline' | 'shipsToday' | 'rating'>, photo?: string) => void
+  registerBar: (data: Omit<BarOwnerData, 'isOpen' | 'usersOnline' | 'shipsToday' | 'rating'>) => void
   toggleBarOpen: () => void
 
   currentBar: Bar | null
