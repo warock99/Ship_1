@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useShip } from './ship-provider'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,6 @@ import {
   ToggleLeft,
   ToggleRight,
   LogOut,
-  Plus,
   CheckCircle,
   Clock,
   Star,
@@ -22,6 +21,8 @@ import {
   FileText,
   ChevronRight,
   Anchor,
+  ImagePlus,
+  X,
 } from 'lucide-react'
 
 interface BarData {
@@ -31,6 +32,7 @@ interface BarData {
   capacity: string
   phone: string
   category: string
+  photo: string
 }
 
 const CATEGORIES = ['Bar', 'Balada', 'Pub', 'Lounge', 'Cervejaria', 'Rooftop', 'Restaurante-Bar']
@@ -40,19 +42,41 @@ export function BarOwnerScreen() {
   const [view, setView] = useState<'dashboard' | 'register'>(barOwnerBar ? 'dashboard' : 'register')
   const [isLoading, setIsLoading] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [photoPreview, setPhotoPreview] = useState<string>(barOwnerBar?.photo ?? '')
   const [form, setForm] = useState<BarData>({
-    name: '',
-    address: '',
-    description: '',
-    capacity: '',
-    phone: '',
-    category: 'Bar',
+    name: barOwnerBar?.name ?? '',
+    address: barOwnerBar?.address ?? '',
+    description: barOwnerBar?.description ?? '',
+    capacity: barOwnerBar?.capacity ?? '',
+    phone: barOwnerBar?.phone ?? '',
+    category: barOwnerBar?.category ?? 'Bar',
+    photo: barOwnerBar?.photo ?? '',
   })
+
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = (ev) => {
+      const dataUrl = ev.target?.result as string
+      setPhotoPreview(dataUrl)
+      setForm((prev) => ({ ...prev, photo: dataUrl }))
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const removePhoto = () => {
+    setPhotoPreview('')
+    setForm((prev) => ({ ...prev, photo: '' }))
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
-    await new Promise((r) => setTimeout(r, 1200))
+    await new Promise((r) => setTimeout(r, 1000))
     registerBar(form)
     setIsLoading(false)
     setSaved(true)
@@ -62,7 +86,7 @@ export function BarOwnerScreen() {
     }, 1500)
   }
 
-  const set = (field: keyof BarData) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+  const set = (field: keyof BarData) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }))
 
   return (
@@ -106,16 +130,37 @@ export function BarOwnerScreen() {
               exit={{ opacity: 0, y: -16 }}
               className="space-y-5"
             >
-              {/* Status card */}
-              <div className="rounded-2xl bg-card border border-border/50 p-5">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h2 className="text-xl font-bold">{barOwnerBar.name}</h2>
-                    <p className="text-sm text-muted-foreground flex items-center gap-1 mt-0.5">
-                      <MapPin className="w-3.5 h-3.5" />
-                      {barOwnerBar.address}
+              {/* Bar photo */}
+              {barOwnerBar.photo && (
+                <div className="relative w-full h-40 rounded-2xl overflow-hidden">
+                  <img
+                    src={barOwnerBar.photo}
+                    alt={barOwnerBar.name}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-background/80 to-transparent" />
+                  <div className="absolute bottom-3 left-4">
+                    <h2 className="text-lg font-bold">{barOwnerBar.name}</h2>
+                    <p className="text-xs text-foreground/80 flex items-center gap-1">
+                      <MapPin className="w-3 h-3" /> {barOwnerBar.address}
                     </p>
                   </div>
+                </div>
+              )}
+
+              {/* Status card (without photo if already shown above) */}
+              <div className="rounded-2xl bg-card border border-border/50 p-5">
+                {!barOwnerBar.photo && (
+                  <div className="mb-4">
+                    <h2 className="text-xl font-bold">{barOwnerBar.name}</h2>
+                    <p className="text-sm text-muted-foreground flex items-center gap-1 mt-0.5">
+                      <MapPin className="w-3.5 h-3.5" /> {barOwnerBar.address}
+                    </p>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-sm font-medium text-muted-foreground">Status do bar</span>
                   <span
                     className={`px-3 py-1 rounded-full text-xs font-semibold ${
                       barOwnerBar.isOpen
@@ -127,7 +172,6 @@ export function BarOwnerScreen() {
                   </span>
                 </div>
 
-                {/* Toggle open/close */}
                 <button
                   onClick={toggleBarOpen}
                   className={`w-full flex items-center justify-between p-4 rounded-xl border transition-all ${
@@ -137,7 +181,7 @@ export function BarOwnerScreen() {
                   }`}
                 >
                   <span className="font-semibold text-sm">
-                    {barOwnerBar.isOpen ? 'Bar está aberto para ships' : 'Abrir bar para ships'}
+                    {barOwnerBar.isOpen ? 'Bar aberto para ships' : 'Abrir bar para ships'}
                   </span>
                   {barOwnerBar.isOpen ? (
                     <ToggleRight className="w-8 h-8 text-ship-online" />
@@ -165,9 +209,9 @@ export function BarOwnerScreen() {
               {/* Info rows */}
               <div className="rounded-2xl bg-card border border-border/50 divide-y divide-border/50">
                 {[
-                  { icon: FileText, label: 'Descrição', value: barOwnerBar.description },
-                  { icon: Users, label: 'Capacidade', value: `${barOwnerBar.capacity} pessoas` },
-                  { icon: Phone, label: 'Telefone', value: barOwnerBar.phone },
+                  { icon: FileText, label: 'Descrição', value: barOwnerBar.description || '—' },
+                  { icon: Users, label: 'Capacidade', value: barOwnerBar.capacity ? `${barOwnerBar.capacity} pessoas` : '—' },
+                  { icon: Phone, label: 'Telefone', value: barOwnerBar.phone || '—' },
                   { icon: Store, label: 'Categoria', value: barOwnerBar.category },
                 ].map(({ icon: Icon, label, value }) => (
                   <div key={label} className="flex items-center gap-3 px-4 py-3.5">
@@ -180,22 +224,33 @@ export function BarOwnerScreen() {
                 ))}
               </div>
 
-              {/* Hours note */}
+              {/* Tip */}
               <div className="rounded-xl bg-primary/10 border border-primary/20 p-4 flex items-start gap-3">
                 <Clock className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
                 <div>
                   <p className="text-sm font-semibold text-primary">Dica</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Mantenha o status do bar atualizado para aparecer corretamente na listagem de bares próximos dos usuários.
+                    Mantenha o status do bar atualizado para aparecer corretamente para os usuários próximos.
                   </p>
                 </div>
               </div>
 
-              {/* Edit button */}
               <Button
                 variant="outline"
                 className="w-full border-border/50 hover:bg-secondary/50"
-                onClick={() => setView('register')}
+                onClick={() => {
+                  setForm({
+                    name: barOwnerBar.name,
+                    address: barOwnerBar.address,
+                    description: barOwnerBar.description,
+                    capacity: barOwnerBar.capacity,
+                    phone: barOwnerBar.phone,
+                    category: barOwnerBar.category,
+                    photo: barOwnerBar.photo,
+                  })
+                  setPhotoPreview(barOwnerBar.photo)
+                  setView('register')
+                }}
               >
                 Editar informações do bar
               </Button>
@@ -217,20 +272,18 @@ export function BarOwnerScreen() {
                   </div>
                   <h2 className="text-2xl font-bold mb-1">Cadastre seu Bar</h2>
                   <p className="text-sm text-muted-foreground">
-                    Apareça para centenas de pessoas que estão perto e aumentem seus ships!
+                    Apareça para pessoas próximas e aumente seus ships!
                   </p>
                 </div>
               )}
 
               {barOwnerBar && (
-                <div className="flex items-center gap-2 mb-6">
-                  <button
-                    onClick={() => setView('dashboard')}
-                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    ← Voltar ao painel
-                  </button>
-                </div>
+                <button
+                  onClick={() => setView('dashboard')}
+                  className="text-sm text-muted-foreground hover:text-foreground transition-colors mb-6 flex items-center gap-1"
+                >
+                  ← Voltar ao painel
+                </button>
               )}
 
               <AnimatePresence>
@@ -242,16 +295,67 @@ export function BarOwnerScreen() {
                     className="flex items-center gap-3 p-4 rounded-xl bg-ship-online/10 border border-ship-online/30 mb-5"
                   >
                     <CheckCircle className="w-5 h-5 text-ship-online" />
-                    <p className="text-sm font-medium text-ship-online">Bar cadastrado com sucesso!</p>
+                    <p className="text-sm font-medium text-ship-online">Bar salvo com sucesso!</p>
                   </motion.div>
                 )}
               </AnimatePresence>
 
               <form onSubmit={handleRegister} className="space-y-5">
-                {/* Photo placeholder */}
-                <div className="flex flex-col items-center justify-center h-32 rounded-2xl border-2 border-dashed border-border/60 bg-secondary/20 cursor-pointer hover:bg-secondary/30 transition-colors gap-2">
-                  <Camera className="w-8 h-8 text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">Adicionar foto do bar</span>
+                {/* Photo upload */}
+                <div className="space-y-2">
+                  <Label>Foto do bar</Label>
+
+                  {/* Hidden file input */}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handlePhotoChange}
+                  />
+
+                  {photoPreview ? (
+                    <div className="relative w-full h-44 rounded-2xl overflow-hidden group">
+                      <img
+                        src={photoPreview}
+                        alt="Preview"
+                        className="w-full h-full object-cover"
+                      />
+                      {/* Overlay on hover */}
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="flex items-center gap-2 bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-xl text-sm font-medium backdrop-blur-sm transition-colors"
+                        >
+                          <Camera className="w-4 h-4" />
+                          Trocar foto
+                        </button>
+                        <button
+                          type="button"
+                          onClick={removePhoto}
+                          className="flex items-center gap-2 bg-destructive/70 hover:bg-destructive text-white px-4 py-2 rounded-xl text-sm font-medium transition-colors"
+                        >
+                          <X className="w-4 h-4" />
+                          Remover
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-full h-44 rounded-2xl border-2 border-dashed border-border/60 bg-secondary/20 hover:bg-secondary/40 hover:border-primary/50 transition-all flex flex-col items-center justify-center gap-3 group"
+                    >
+                      <div className="w-12 h-12 rounded-full bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center transition-colors">
+                        <ImagePlus className="w-6 h-6 text-primary" />
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm font-medium text-foreground">Adicionar foto do bar</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">Toque para escolher da galeria</p>
+                      </div>
+                    </button>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -350,7 +454,7 @@ export function BarOwnerScreen() {
                     />
                   ) : saved ? (
                     <span className="flex items-center gap-2">
-                      <CheckCircle className="w-5 h-5" /> Cadastrado!
+                      <CheckCircle className="w-5 h-5" /> Salvo!
                     </span>
                   ) : barOwnerBar ? (
                     'Salvar alterações'

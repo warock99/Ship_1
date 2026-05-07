@@ -25,6 +25,7 @@ export interface BarOwnerData {
   capacity: string
   phone: string
   category: string
+  photo: string
   isOpen: boolean
   usersOnline: number
   shipsToday: number
@@ -42,7 +43,7 @@ interface ShipContextType {
   updateProfile: (data: Partial<User>) => void
 
   barOwnerBar: BarOwnerData | null
-  registerBar: (data: Omit<BarOwnerData, 'isOpen' | 'usersOnline' | 'shipsToday' | 'rating'>) => void
+  registerBar: (data: Omit<BarOwnerData, 'isOpen' | 'usersOnline' | 'shipsToday' | 'rating'>, photo?: string) => void
   toggleBarOpen: () => void
 
   currentBar: Bar | null
@@ -216,6 +217,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
       capacity: '120',
       phone: '(11) 99999-9999',
       category: 'Bar',
+      photo: 'https://images.unsplash.com/photo-1572116469696-31de0f17cc34?w=600&h=400&fit=crop',
       isOpen: true,
       usersOnline: 12,
       shipsToday: 7,
@@ -246,13 +248,14 @@ export function ShipProvider({ children }: { children: ReactNode }) {
 
   const registerBar = useCallback(
     (data: Omit<BarOwnerData, 'isOpen' | 'usersOnline' | 'shipsToday' | 'rating'>) => {
-      setBarOwnerBar({
-        ...data,
+      setBarOwnerBar((prev) => ({
         isOpen: false,
         usersOnline: 0,
         shipsToday: 0,
         rating: 0,
-      })
+        ...prev,
+        ...data,
+      }))
     },
     []
   )
