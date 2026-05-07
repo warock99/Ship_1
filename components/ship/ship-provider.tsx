@@ -18,13 +18,32 @@ interface Settings {
   }
 }
 
+export interface BarOwnerData {
+  name: string
+  address: string
+  description: string
+  capacity: string
+  phone: string
+  category: string
+  isOpen: boolean
+  usersOnline: number
+  shipsToday: number
+  rating: number
+}
+
 interface ShipContextType {
   user: User
   isAuthenticated: boolean
+  isBarOwner: boolean
   login: (email: string, password: string) => Promise<void>
+  loginAsBar: (email: string, password: string) => Promise<void>
   register: (data: RegisterData) => Promise<void>
   logout: () => void
   updateProfile: (data: Partial<User>) => void
+
+  barOwnerBar: BarOwnerData | null
+  registerBar: (data: Omit<BarOwnerData, 'isOpen' | 'usersOnline' | 'shipsToday' | 'rating'>) => void
+  toggleBarOpen: () => void
 
   currentBar: Bar | null
   selectedBar: Bar | null
@@ -66,6 +85,8 @@ interface ShipContextType {
 type Screen =
   | 'login'
   | 'register'
+  | 'bar-register'
+  | 'bar-owner'
   | 'home'
   | 'bar'
   | 'swipe'
@@ -109,6 +130,9 @@ export function useShip() {
 export function ShipProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User>(currentUser)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [isBarOwner, setIsBarOwner] = useState(false)
+  const [barOwnerBar, setBarOwnerBar] = useState<BarOwnerData | null>(null)
+
   const [selectedBar, setSelectedBar] = useState<Bar | null>(null)
   const [currentBar, setCurrentBar] = useState<Bar | null>(null)
   const [isInRoom, setIsInRoom] = useState(false)
@@ -154,41 +178,63 @@ export function ShipProvider({ children }: { children: ReactNode }) {
           setLocationCity('Sua localização')
         }
       },
-      () => {
-        setLocationLoading(false)
-      },
+      () => { setLocationLoading(false) },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
     )
   }, [])
 
-  useEffect(() => {
-    requestLocation()
-  }, [requestLocation])
+  useEffect(() => { requestLocation() }, [requestLocation])
 
   const barsWithDistance = userLocation
     ? mockBars
         .map((bar) => ({
           ...bar,
-          distance: Math.round(haversineKm(userLocation.lat, userLocation.lng, bar.coordinates.lat, bar.coordinates.lng) * 10) / 10,
+          distance:
+            Math.round(
+              haversineKm(userLocation.lat, userLocation.lng, bar.coordinates.lat, bar.coordinates.lng) * 10
+            ) / 10,
         }))
         .sort((a, b) => a.distance - b.distance)
     : mockBars
 
   const login = useCallback(async (_email: string, _password: string) => {
     await new Promise((resolve) => setTimeout(resolve, 1000))
+    setIsBarOwner(false)
     setIsAuthenticated(true)
     setCurrentScreen('home')
+  }, [])
+
+  const loginAsBar = useCallback(async (_email: string, _password: string) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    setIsBarOwner(true)
+    setIsAuthenticated(true)
+    // Demo bar pre-loaded for demo login
+    setBarOwnerBar({
+      name: 'Meu Bar',
+      address: 'Rua Exemplo, 123 - São Paulo',
+      description: 'Um bar incrível com ótimas drinks e música ao vivo.',
+      capacity: '120',
+      phone: '(11) 99999-9999',
+      category: 'Bar',
+      isOpen: true,
+      usersOnline: 12,
+      shipsToday: 7,
+      rating: 4.8,
+    })
+    setCurrentScreen('bar-owner')
   }, [])
 
   const register = useCallback(async (data: RegisterData) => {
     await new Promise((resolve) => setTimeout(resolve, 1000))
     setUser((prev) => ({ ...prev, name: data.name, age: data.age, bio: data.bio, interests: data.interests }))
+    setIsBarOwner(false)
     setIsAuthenticated(true)
     setCurrentScreen('home')
   }, [])
 
   const logout = useCallback(() => {
     setIsAuthenticated(false)
+    setIsBarOwner(false)
     setCurrentBar(null)
     setIsInRoom(false)
     setCurrentScreen('login')
@@ -196,6 +242,23 @@ export function ShipProvider({ children }: { children: ReactNode }) {
 
   const updateProfile = useCallback((data: Partial<User>) => {
     setUser((prev) => ({ ...prev, ...data }))
+  }, [])
+
+  const registerBar = useCallback(
+    (data: Omit<BarOwnerData, 'isOpen' | 'usersOnline' | 'shipsToday' | 'rating'>) => {
+      setBarOwnerBar({
+        ...data,
+        isOpen: false,
+        usersOnline: 0,
+        shipsToday: 0,
+        rating: 0,
+      })
+    },
+    []
+  )
+
+  const toggleBarOpen = useCallback(() => {
+    setBarOwnerBar((prev) => prev ? { ...prev, isOpen: !prev.isOpen } : prev)
   }, [])
 
   const selectBar = useCallback(
@@ -211,10 +274,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   )
 
   const enterRoom = useCallback(() => {
-    if (selectedBar) {
-      setCurrentBar(selectedBar)
-      setIsInRoom(true)
-    }
+    if (selectedBar) { setCurrentBar(selectedBar); setIsInRoom(true) }
   }, [selectedBar])
 
   const exitRoom = useCallback(() => {
@@ -284,10 +344,15 @@ export function ShipProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         isAuthenticated,
+        isBarOwner,
         login,
+        loginAsBar,
         register,
         logout,
         updateProfile,
+        barOwnerBar,
+        registerBar,
+        toggleBarOpen,
         currentBar,
         selectedBar,
         isInRoom,

@@ -12,9 +12,13 @@ import { ProfileScreen } from './profile-screen'
 import { SettingsScreen } from './settings-screen'
 import { PrivacyScreen } from './privacy-screen'
 import { NotificationsScreen } from './notifications-screen'
+import { BarOwnerScreen } from './bar-owner-screen'
 
 export function ShipApp() {
-  const { currentScreen, isAuthenticated } = useShip()
+  const { currentScreen, isAuthenticated, isBarOwner } = useShip()
+
+  const unauthScreens = ['login', 'register', 'bar-register']
+  const isUnauthenticated = !isAuthenticated || unauthScreens.includes(currentScreen)
 
   return (
     <div className="min-h-screen bg-background max-w-md mx-auto relative overflow-hidden">
@@ -23,13 +27,25 @@ export function ShipApp() {
       <AnimatePresence mode="wait">
         {!isAuthenticated ? (
           <motion.div
-            key={currentScreen === 'register' ? 'register' : 'login'}
+            key={currentScreen === 'register' ? 'register' : currentScreen === 'bar-register' ? 'bar-register' : 'login'}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
           >
-            {currentScreen === 'register' ? <RegisterScreen /> : <LoginScreen />}
+            {currentScreen === 'register' && <RegisterScreen />}
+            {currentScreen === 'bar-register' && <BarOwnerScreen />}
+            {currentScreen !== 'register' && currentScreen !== 'bar-register' && <LoginScreen />}
+          </motion.div>
+        ) : isBarOwner ? (
+          <motion.div
+            key="bar-owner"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            <BarOwnerScreen />
           </motion.div>
         ) : (
           <motion.div
