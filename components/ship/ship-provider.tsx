@@ -4,6 +4,17 @@ import { createContext, useContext, useState, useCallback, useEffect, useMemo, t
 import type { User, Bar, Match, Message } from '@/lib/types'
 import { mockUsers, mockBars, mockMatches, mockMessages } from '@/lib/mock-data'
 
+async function fetchBarsFromDB(): Promise<Bar[]> {
+  try {
+    const res = await fetch('/api/bars')
+    if (!res.ok) return []
+    const data = await res.json()
+    return data.bars ?? []
+  } catch {
+    return []
+  }
+}
+
 interface Settings {
   notifications: {
     matches: boolean
@@ -19,6 +30,7 @@ interface Settings {
 }
 
 export interface BarOwnerData {
+  barId?: string
   name: string
   address: string
   city: string
@@ -166,6 +178,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   const [currentBar, setCurrentBar] = useState<Bar | null>(null)
   const [isInRoom, setIsInRoom] = useState(false)
   const [usersInRoom, setUsersInRoom] = useState<User[]>([])
+  const [dbBars, setDbBars] = useState<Bar[]>([])
   const [matches, setMatches] = useState<Match[]>(mockMatches)
   const [likedUsers, setLikedUsers] = useState<string[]>([])
   const [passedUsers, setPassedUsers] = useState<string[]>([])
@@ -216,6 +229,12 @@ export function ShipProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { requestLocation() }, [requestLocation])
 
+  useEffect(() => {
+    fetchBarsFromDB().then((bars) => {
+      if (bars.length > 0) setDbBars(bars)
+    })
+  }, [])
+
   const ownerBarAsBar: Bar | null = useMemo(() => {
     if (!barOwnerBar || !barOwnerBar.isOpen || !barOwnerBar.coordinates) return null
     return {
@@ -230,11 +249,15 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     }
   }, [barOwnerBar])
 
+  const baseBars: Bar[] = useMemo(() => {
+    return dbBars.length > 0 ? dbBars : mockBars
+  }, [dbBars])
+
   const allBars: Bar[] = useMemo(() => {
-    if (!ownerBarAsBar) return mockBars
-    const without = mockBars.filter((b) => b.id !== 'owner-bar')
+    if (!ownerBarAsBar) return baseBars
+    const without = baseBars.filter((b) => b.id !== 'owner-bar')
     return [ownerBarAsBar, ...without]
-  }, [ownerBarAsBar])
+  }, [ownerBarAsBar, baseBars])
 
   const barsWithDistance = useMemo(() => {
     const mapped = userLocation
@@ -286,6 +309,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
 
     if (data.bar) {
       setBarOwnerBar({
+        barId: data.bar.id,
         name: data.bar.name,
         address: data.bar.address,
         city: data.bar.city || '',
@@ -347,6 +371,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     setIsBarOwner(true)
     setIsAuthenticated(true)
     setBarOwnerBar({
+      barId: json.bar?.id,
       name: data.barName,
       address: data.address,
       city: data.city,
@@ -393,7 +418,20 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   )
 
   const toggleBarOpen = useCallback(() => {
-    setBarOwnerBar((prev) => prev ? { ...prev, isOpen: !prev.isOpen } : prev)
+    setBarOwnerBar((prev) => {
+      if (!prev) return prev
+      const newIsOpen = !prev.isOpen
+      if (prev.barId) {
+        fetch('/api/bars/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ barId: prev.barId, isOpen: newIsOpen }),
+        }).then(() => {
+          fetchBarsFromDB().then((bars) => { if (bars.length > 0) setDbBars(bars) })
+        })
+      }
+      return { ...prev, isOpen: newIsOpen }
+    })
   }, [])
 
   const selectBar = useCallback(
