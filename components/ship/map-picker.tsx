@@ -135,19 +135,21 @@ export function MapPicker({ onSelect, initialCoords, initialAddress }: MapPicker
 
   return (
     <div className="space-y-3">
-      {/* Search bar */}
-      <form onSubmit={handleSearch} className="flex gap-2">
+      {/* Search bar — NOT a <form> to avoid nesting inside bar registration form */}
+      <div className="flex gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             placeholder="Buscar endereço do bar..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleSearch(e as any))}
             className="pl-9 bg-secondary/50 border-border/50 h-10"
           />
         </div>
         <button
-          type="submit"
+          type="button"
+          onClick={handleSearch}
           disabled={isSearching}
           className="w-10 h-10 rounded-xl bg-primary/10 hover:bg-primary/20 border border-primary/30 flex items-center justify-center transition-colors flex-shrink-0"
         >
@@ -170,7 +172,7 @@ export function MapPicker({ onSelect, initialCoords, initialAddress }: MapPicker
             <Navigation className="w-4 h-4 text-muted-foreground" />
           )}
         </button>
-      </form>
+      </div>
 
       {/* Map */}
       <div className="relative rounded-2xl overflow-hidden border border-border/50" style={{ height: 260 }}>
