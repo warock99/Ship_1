@@ -5,22 +5,22 @@ import { motion } from 'framer-motion'
 import { useShip } from './ship-provider'
 import { BarCard } from './bar-card'
 import { BottomNav } from './bottom-nav'
-import { Ship, MapPin, Search, SlidersHorizontal } from 'lucide-react'
+import { Ship, MapPin, Search, SlidersHorizontal, LocateFixed, Loader2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 
 export function HomeScreen() {
-  const { bars, user } = useShip()
+  const { barsWithDistance, locationCity, locationLoading, requestLocation } = useShip()
   const [searchQuery, setSearchQuery] = useState('')
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list')
 
-  const filteredBars = bars.filter(bar =>
-    bar.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    bar.address.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredBars = barsWithDistance.filter(
+    (bar) =>
+      bar.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      bar.address.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
   return (
     <div className="min-h-screen pb-20">
-      {/* Header */}
       <motion.header
         className="sticky top-0 z-20 bg-background/80 backdrop-blur-lg border-b border-border/50"
         initial={{ opacity: 0, y: -20 }}
@@ -34,10 +34,18 @@ export function HomeScreen() {
               </div>
               <div>
                 <h1 className="text-lg font-bold">Ship</h1>
-                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <MapPin className="w-3 h-3" />
-                  <span>São Paulo, SP</span>
-                </div>
+                <button
+                  onClick={requestLocation}
+                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+                >
+                  {locationLoading ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <MapPin className="w-3 h-3" />
+                  )}
+                  <span>{locationLoading ? 'Localizando...' : locationCity}</span>
+                  {!locationLoading && <LocateFixed className="w-3 h-3 opacity-50" />}
+                </button>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -70,7 +78,6 @@ export function HomeScreen() {
             </div>
           </div>
 
-          {/* Search */}
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -88,7 +95,6 @@ export function HomeScreen() {
         </div>
       </motion.header>
 
-      {/* Content */}
       <main className="px-4 py-4">
         {viewMode === 'list' ? (
           <motion.div
@@ -121,7 +127,6 @@ export function HomeScreen() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
           >
-            {/* Map placeholder */}
             <div className="absolute inset-0 bg-gradient-to-br from-secondary/50 to-muted/50">
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="text-center">
@@ -130,15 +135,14 @@ export function HomeScreen() {
                   <p className="text-xs text-muted-foreground/70 mt-1">Em breve disponível</p>
                 </div>
               </div>
-              
-              {/* Mock bar markers */}
+
               {filteredBars.map((bar, index) => (
                 <motion.div
                   key={bar.id}
                   className="absolute"
                   style={{
-                    left: `${20 + (index * 15)}%`,
-                    top: `${25 + (index * 12)}%`,
+                    left: `${20 + index * 15}%`,
+                    top: `${25 + index * 12}%`,
                   }}
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}

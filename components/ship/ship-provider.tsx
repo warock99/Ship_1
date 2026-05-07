@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react'
 import type { User, Bar, Match, Message } from '@/lib/types'
 import { mockUsers, mockBars, mockMatches, mockMessages, currentUser } from '@/lib/mock-data'
 
@@ -19,15 +19,13 @@ interface Settings {
 }
 
 interface ShipContextType {
-  // User state
   user: User
   isAuthenticated: boolean
   login: (email: string, password: string) => Promise<void>
   register: (data: RegisterData) => Promise<void>
   logout: () => void
   updateProfile: (data: Partial<User>) => void
-  
-  // Location state
+
   currentBar: Bar | null
   selectedBar: Bar | null
   isInRoom: boolean
@@ -35,33 +33,48 @@ interface ShipContextType {
   selectBar: (barId: string) => void
   enterRoom: () => void
   exitRoom: () => void
-  
-  // Matching state
+
   matches: Match[]
   likedUsers: string[]
   passedUsers: string[]
   likeUser: (userId: string) => void
   passUser: (userId: string) => void
   checkMatch: (userId: string) => boolean
-  
-  // Chat state
+
   messages: Message[]
   sendMessage: (matchId: string, content: string) => void
   getMessagesForMatch: (matchId: string) => Message[]
-  
-  // Bars
+
+  selectedMatchId: string | null
+  setSelectedMatchId: (id: string | null) => void
+
   bars: Bar[]
-  
-  // Settings
+  barsWithDistance: Bar[]
+
   settings: Settings
   updateSettings: (data: Partial<Settings>) => void
-  
-  // Navigation
+
   currentScreen: Screen
   setCurrentScreen: (screen: Screen) => void
+
+  userLocation: { lat: number; lng: number } | null
+  locationCity: string
+  locationLoading: boolean
+  requestLocation: () => void
 }
 
-type Screen = 'login' | 'register' | 'home' | 'bar' | 'swipe' | 'chat' | 'profile' | 'matches' | 'settings' | 'privacy' | 'notifications'
+type Screen =
+  | 'login'
+  | 'register'
+  | 'home'
+  | 'bar'
+  | 'swipe'
+  | 'ships'
+  | 'chat'
+  | 'profile'
+  | 'settings'
+  | 'privacy'
+  | 'notifications'
 
 interface RegisterData {
   name: string
@@ -72,13 +85,24 @@ interface RegisterData {
   interests: string[]
 }
 
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371
+  const dLat = ((lat2 - lat1) * Math.PI) / 180
+  const dLon = ((lon2 - lon1) * Math.PI) / 180
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2)
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
 const ShipContext = createContext<ShipContextType | null>(null)
 
 export function useShip() {
   const context = useContext(ShipContext)
-  if (!context) {
-    throw new Error('useShip must be used within a ShipProvider')
-  }
+  if (!context) throw new Error('useShip must be used within a ShipProvider')
   return context
 }
 
@@ -94,37 +118,71 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   const [passedUsers, setPassedUsers] = useState<string[]>([])
   const [messages, setMessages] = useState<Message[]>(mockMessages)
   const [currentScreen, setCurrentScreen] = useState<Screen>('login')
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null)
+  const [locationCity, setLocationCity] = useState('Sua localização')
+  const [locationLoading, setLocationLoading] = useState(false)
   const [settings, setSettings] = useState<Settings>({
-    notifications: {
-      matches: true,
-      messages: true,
-      nearbyBars: true,
-      marketing: false,
-    },
-    privacy: {
-      showOnlineStatus: true,
-      showDistance: true,
-      showAge: true,
-    },
+    notifications: { matches: true, messages: true, nearbyBars: true, marketing: false },
+    privacy: { showOnlineStatus: true, showDistance: true, showAge: true },
   })
 
-  const login = useCallback(async (email: string, password: string) => {
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000))
+  const requestLocation = useCallback(() => {
+    if (typeof window === 'undefined' || !navigator.geolocation) return
+    setLocationLoading(true)
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude, longitude } = pos.coords
+        setUserLocation({ lat: latitude, lng: longitude })
+        setLocationLoading(false)
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json&accept-language=pt-BR`,
+            { headers: { 'User-Agent': 'ShipApp/1.0' } }
+          )
+          const data = await res.json()
+          const city =
+            data.address?.city ||
+            data.address?.town ||
+            data.address?.village ||
+            data.address?.county ||
+            data.address?.state ||
+            'Sua localização'
+          const state = data.address?.state_code || ''
+          setLocationCity(state ? `${city}, ${state}` : city)
+        } catch {
+          setLocationCity('Sua localização')
+        }
+      },
+      () => {
+        setLocationLoading(false)
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+    )
+  }, [])
+
+  useEffect(() => {
+    requestLocation()
+  }, [requestLocation])
+
+  const barsWithDistance = userLocation
+    ? mockBars
+        .map((bar) => ({
+          ...bar,
+          distance: Math.round(haversineKm(userLocation.lat, userLocation.lng, bar.coordinates.lat, bar.coordinates.lng) * 10) / 10,
+        }))
+        .sort((a, b) => a.distance - b.distance)
+    : mockBars
+
+  const login = useCallback(async (_email: string, _password: string) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
     setIsAuthenticated(true)
     setCurrentScreen('home')
   }, [])
 
   const register = useCallback(async (data: RegisterData) => {
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    setUser(prev => ({
-      ...prev,
-      name: data.name,
-      age: data.age,
-      bio: data.bio,
-      interests: data.interests,
-    }))
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    setUser((prev) => ({ ...prev, name: data.name, age: data.age, bio: data.bio, interests: data.interests }))
     setIsAuthenticated(true)
     setCurrentScreen('home')
   }, [])
@@ -137,18 +195,20 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const updateProfile = useCallback((data: Partial<User>) => {
-    setUser(prev => ({ ...prev, ...data }))
+    setUser((prev) => ({ ...prev, ...data }))
   }, [])
 
-  const selectBar = useCallback((barId: string) => {
-    const bar = mockBars.find(b => b.id === barId)
-    if (bar) {
-      setSelectedBar(bar)
-      // Simulate users in the room (for counting purposes)
-      setUsersInRoom(mockUsers.filter(u => u.id !== user.id))
-      setCurrentScreen('bar')
-    }
-  }, [user.id])
+  const selectBar = useCallback(
+    (barId: string) => {
+      const bar = mockBars.find((b) => b.id === barId)
+      if (bar) {
+        setSelectedBar(bar)
+        setUsersInRoom(mockUsers.filter((u) => u.id !== user.id))
+        setCurrentScreen('bar')
+      }
+    },
+    [user.id]
+  )
 
   const enterRoom = useCallback(() => {
     if (selectedBar) {
@@ -166,7 +226,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const updateSettings = useCallback((data: Partial<Settings>) => {
-    setSettings(prev => ({
+    setSettings((prev) => ({
       ...prev,
       ...data,
       notifications: { ...prev.notifications, ...data.notifications },
@@ -174,54 +234,50 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     }))
   }, [])
 
-  const likeUser = useCallback((userId: string) => {
-    setLikedUsers(prev => [...prev, userId])
-    
-    // Check for match (simulate 50% chance the other person liked you too)
-    const isMatch = Math.random() > 0.5
-    if (isMatch) {
-      const matchedUser = mockUsers.find(u => u.id === userId)
-      if (matchedUser) {
-        const newMatch: Match = {
-          id: `match-${Date.now()}`,
-          users: [user.id, userId],
-          createdAt: new Date(),
+  const likeUser = useCallback(
+    (userId: string) => {
+      setLikedUsers((prev) => [...prev, userId])
+      const isMatch = Math.random() > 0.5
+      if (isMatch) {
+        const matchedUser = mockUsers.find((u) => u.id === userId)
+        if (matchedUser) {
+          const newMatch: Match = { id: `match-${Date.now()}`, users: [user.id, userId], createdAt: new Date() }
+          setMatches((prev) => [...prev, newMatch])
         }
-        setMatches(prev => [...prev, newMatch])
-        return true
       }
-    }
-    return false
-  }, [user.id])
+    },
+    [user.id]
+  )
 
   const passUser = useCallback((userId: string) => {
-    setPassedUsers(prev => [...prev, userId])
+    setPassedUsers((prev) => [...prev, userId])
   }, [])
 
-  const checkMatch = useCallback((userId: string) => {
-    return matches.some(m => m.users.includes(userId))
-  }, [matches])
+  const checkMatch = useCallback(
+    (userId: string) => matches.some((m) => m.users.includes(userId)),
+    [matches]
+  )
 
-  const sendMessage = useCallback((matchId: string, content: string) => {
-    const newMessage: Message = {
-      id: `msg-${Date.now()}`,
-      matchId,
-      senderId: user.id,
-      content,
-      createdAt: new Date(),
-      read: false,
-    }
-    setMessages(prev => [...prev, newMessage])
-    
-    // Update last message in match
-    setMatches(prev => prev.map(m => 
-      m.id === matchId ? { ...m, lastMessage: newMessage } : m
-    ))
-  }, [user.id])
+  const sendMessage = useCallback(
+    (matchId: string, content: string) => {
+      const newMessage: Message = {
+        id: `msg-${Date.now()}`,
+        matchId,
+        senderId: user.id,
+        content,
+        createdAt: new Date(),
+        read: false,
+      }
+      setMessages((prev) => [...prev, newMessage])
+      setMatches((prev) => prev.map((m) => (m.id === matchId ? { ...m, lastMessage: newMessage } : m)))
+    },
+    [user.id]
+  )
 
-  const getMessagesForMatch = useCallback((matchId: string) => {
-    return messages.filter(m => m.matchId === matchId)
-  }, [messages])
+  const getMessagesForMatch = useCallback(
+    (matchId: string) => messages.filter((m) => m.matchId === matchId),
+    [messages]
+  )
 
   return (
     <ShipContext.Provider
@@ -248,11 +304,18 @@ export function ShipProvider({ children }: { children: ReactNode }) {
         messages,
         sendMessage,
         getMessagesForMatch,
+        selectedMatchId,
+        setSelectedMatchId,
         bars: mockBars,
+        barsWithDistance,
         settings,
         updateSettings,
         currentScreen,
         setCurrentScreen,
+        userLocation,
+        locationCity,
+        locationLoading,
+        requestLocation,
       }}
     >
       {children}

@@ -6,7 +6,8 @@ import { LoginScreen } from './login-screen'
 import { RegisterScreen } from './register-screen'
 import { HomeScreen } from './home-screen'
 import { BarScreen } from './bar-screen'
-import { MatchesScreen } from './matches-screen'
+import { ShipsScreen } from './ships-screen'
+import { ChatScreen } from './chat-screen'
 import { ProfileScreen } from './profile-screen'
 import { SettingsScreen } from './settings-screen'
 import { PrivacyScreen } from './privacy-screen'
@@ -17,9 +18,8 @@ export function ShipApp() {
 
   return (
     <div className="min-h-screen bg-background max-w-md mx-auto relative overflow-hidden">
-      {/* Phone frame effect for desktop */}
       <div className="hidden md:block absolute inset-0 border-x border-border/30 pointer-events-none" />
-      
+
       <AnimatePresence mode="wait">
         {!isAuthenticated ? (
           <motion.div
@@ -42,8 +42,8 @@ export function ShipApp() {
             {currentScreen === 'home' && <HomeScreen />}
             {currentScreen === 'bar' && <BarScreen />}
             {currentScreen === 'swipe' && <BarScreen />}
-            {currentScreen === 'matches' && <MatchesScreen />}
-            {currentScreen === 'chat' && <MatchesScreen />}
+            {currentScreen === 'ships' && <ShipsScreen />}
+            {currentScreen === 'chat' && <ChatScreen />}
             {currentScreen === 'profile' && <ProfileScreen />}
             {currentScreen === 'settings' && <SettingsScreen />}
             {currentScreen === 'privacy' && <PrivacyScreen />}
