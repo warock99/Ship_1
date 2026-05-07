@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useShip } from './ship-provider'
-import { Ship, ArrowLeft, ArrowRight, User, Mail, Lock, Calendar, Heart, Check } from 'lucide-react'
+import { Ship, ArrowLeft, ArrowRight, User, Mail, Lock, Calendar, Heart, Check, AlertCircle } from 'lucide-react'
 
 const interests = [
   'Música', 'Viagens', 'Fotografia', 'Cerveja', 'Vinhos', 'Coquetel',
@@ -19,7 +19,8 @@ export function RegisterScreen() {
   const { register, setCurrentScreen } = useShip()
   const [step, setStep] = useState(1)
   const [isLoading, setIsLoading] = useState(false)
-  
+  const [error, setError] = useState('')
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -48,6 +49,7 @@ export function RegisterScreen() {
   }
 
   const handleSubmit = async () => {
+    setError('')
     setIsLoading(true)
     try {
       await register({
@@ -58,6 +60,8 @@ export function RegisterScreen() {
         bio: formData.bio,
         interests: formData.interests,
       })
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao criar conta.')
     } finally {
       setIsLoading(false)
     }
@@ -66,7 +70,7 @@ export function RegisterScreen() {
   const canProceed = () => {
     switch (step) {
       case 1:
-        return formData.name && formData.email && formData.password
+        return formData.name && formData.email && formData.password && formData.password.length >= 6
       case 2:
         return formData.age && formData.bio
       case 3:
@@ -78,10 +82,8 @@ export function RegisterScreen() {
 
   return (
     <div className="min-h-screen flex flex-col p-6 relative overflow-hidden">
-      {/* Background */}
       <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-background to-accent/10 pointer-events-none" />
 
-      {/* Header */}
       <motion.div
         className="relative z-10 flex items-center gap-4 mb-8"
         initial={{ opacity: 0, y: -20 }}
@@ -102,7 +104,6 @@ export function RegisterScreen() {
         </div>
       </motion.div>
 
-      {/* Progress bar */}
       <div className="relative z-10 flex gap-2 mb-8">
         {[1, 2, 3].map((s) => (
           <motion.div
@@ -119,7 +120,20 @@ export function RegisterScreen() {
         ))}
       </div>
 
-      {/* Form Steps */}
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -8, height: 0 }}
+            animate={{ opacity: 1, y: 0, height: 'auto' }}
+            exit={{ opacity: 0, y: -8, height: 0 }}
+            className="relative z-10 flex items-center gap-2 px-4 py-3 rounded-xl bg-destructive/10 border border-destructive/30 mb-4"
+          >
+            <AlertCircle className="w-4 h-4 text-destructive flex-shrink-0" />
+            <p className="text-sm text-destructive">{error}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="relative z-10 flex-1">
         <AnimatePresence mode="wait">
           {step === 1 && (
@@ -174,12 +188,15 @@ export function RegisterScreen() {
                   <Input
                     id="password"
                     type="password"
-                    placeholder="••••••••"
+                    placeholder="Mínimo 6 caracteres"
                     value={formData.password}
                     onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
                     className="pl-10 bg-secondary/50 border-border/50 h-12"
                   />
                 </div>
+                {formData.password && formData.password.length < 6 && (
+                  <p className="text-xs text-destructive">A senha precisa ter pelo menos 6 caracteres.</p>
+                )}
               </div>
             </motion.div>
           )}
@@ -280,7 +297,6 @@ export function RegisterScreen() {
         </AnimatePresence>
       </div>
 
-      {/* Navigation buttons */}
       <motion.div
         className="relative z-10 pt-6"
         initial={{ opacity: 0 }}

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useShip } from './ship-provider'
-import { Ship, Eye, EyeOff, Mail, Lock, User, Store } from 'lucide-react'
+import { Ship, Eye, EyeOff, Mail, Lock, User, Store, AlertCircle } from 'lucide-react'
 
 export function LoginScreen() {
   const { login, loginAsBar, setCurrentScreen } = useShip()
@@ -15,9 +15,11 @@ export function LoginScreen() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState('')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setError('')
     setIsLoading(true)
     try {
       if (mode === 'bar') {
@@ -25,6 +27,8 @@ export function LoginScreen() {
       } else {
         await login(email, password)
       }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao entrar.')
     } finally {
       setIsLoading(false)
     }
@@ -51,7 +55,6 @@ export function LoginScreen() {
         transition={{ duration: 0.6 }}
         className="relative z-10 w-full max-w-sm"
       >
-        {/* Logo */}
         <motion.div
           className="flex flex-col items-center mb-8"
           initial={{ scale: 0.8, opacity: 0 }}
@@ -69,7 +72,6 @@ export function LoginScreen() {
           </p>
         </motion.div>
 
-        {/* Mode toggle */}
         <motion.div
           className="flex bg-secondary/60 rounded-2xl p-1 mb-7"
           initial={{ opacity: 0 }}
@@ -78,7 +80,7 @@ export function LoginScreen() {
         >
           <button
             type="button"
-            onClick={() => setMode('person')}
+            onClick={() => { setMode('person'); setError('') }}
             className={`relative flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-all ${
               mode === 'person' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
             }`}
@@ -94,7 +96,7 @@ export function LoginScreen() {
           </button>
           <button
             type="button"
-            onClick={() => setMode('bar')}
+            onClick={() => { setMode('bar'); setError('') }}
             className={`relative flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-all ${
               mode === 'bar' ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
             }`}
@@ -110,7 +112,6 @@ export function LoginScreen() {
           </button>
         </motion.div>
 
-        {/* Subtitle per mode */}
         <AnimatePresence mode="wait">
           <motion.p
             key={mode}
@@ -126,7 +127,20 @@ export function LoginScreen() {
           </motion.p>
         </AnimatePresence>
 
-        {/* Form */}
+        <AnimatePresence>
+          {error && (
+            <motion.div
+              initial={{ opacity: 0, y: -8, height: 0 }}
+              animate={{ opacity: 1, y: 0, height: 'auto' }}
+              exit={{ opacity: 0, y: -8, height: 0 }}
+              className="flex items-center gap-2 px-4 py-3 rounded-xl bg-destructive/10 border border-destructive/30 mb-4"
+            >
+              <AlertCircle className="w-4 h-4 text-destructive flex-shrink-0" />
+              <p className="text-sm text-destructive">{error}</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <motion.form
           onSubmit={handleSubmit}
           className="space-y-5"
@@ -192,7 +206,6 @@ export function LoginScreen() {
           </Button>
         </motion.form>
 
-        {/* Register / bar register links */}
         <motion.div
           className="mt-6 text-center"
           initial={{ opacity: 0 }}
@@ -221,44 +234,6 @@ export function LoginScreen() {
             </p>
           )}
         </motion.div>
-
-        {/* Demo button — only for person mode */}
-        {mode === 'person' && (
-          <motion.div
-            className="mt-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.7 }}
-          >
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full h-11 border-border/50 text-muted-foreground hover:text-foreground hover:bg-secondary/50"
-              onClick={() => login('demo@ship.app', 'demo123')}
-            >
-              Entrar com conta demo
-            </Button>
-          </motion.div>
-        )}
-
-        {/* Bar demo */}
-        {mode === 'bar' && (
-          <motion.div
-            className="mt-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.7 }}
-          >
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full h-11 border-border/50 text-muted-foreground hover:text-foreground hover:bg-secondary/50"
-              onClick={() => loginAsBar('demo@bar.com', 'demo123')}
-            >
-              Ver demo de bar
-            </Button>
-          </motion.div>
-        )}
       </motion.div>
     </div>
   )

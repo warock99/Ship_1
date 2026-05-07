@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import type { User, Bar, Match, Message } from '@/lib/types'
-import { mockUsers, mockBars, mockMatches, mockMessages, currentUser } from '@/lib/mock-data'
+import { mockUsers, mockBars, mockMatches, mockMessages } from '@/lib/mock-data'
 
 interface Settings {
   notifications: {
@@ -14,7 +14,7 @@ interface Settings {
   privacy: {
     showOnlineStatus: boolean
     showDistance: boolean
-    showAge: boolean
+    showAge: true
   }
 }
 
@@ -34,6 +34,16 @@ export interface BarOwnerData {
   rating: number
 }
 
+const defaultUser: User = {
+  id: '',
+  name: '',
+  age: 0,
+  bio: '',
+  photo: '',
+  interests: [],
+  isOnline: true,
+}
+
 interface ShipContextType {
   user: User
   isAuthenticated: boolean
@@ -46,6 +56,7 @@ interface ShipContextType {
 
   barOwnerBar: BarOwnerData | null
   registerBar: (data: Omit<BarOwnerData, 'isOpen' | 'usersOnline' | 'shipsToday' | 'rating'>) => void
+  createBarOwnerAccount: (data: CreateBarAccountData) => Promise<void>
   toggleBarOpen: () => void
 
   currentBar: Bar | null
@@ -109,6 +120,21 @@ interface RegisterData {
   interests: string[]
 }
 
+interface CreateBarAccountData {
+  ownerName: string
+  email: string
+  password: string
+  barName: string
+  address: string
+  city: string
+  description: string
+  capacity: string
+  phone: string
+  category: string
+  photo: string
+  coordinates: { lat: number; lng: number } | null
+}
+
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371
   const dLat = ((lat2 - lat1) * Math.PI) / 180
@@ -131,7 +157,7 @@ export function useShip() {
 }
 
 export function ShipProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User>(currentUser)
+  const [user, setUser] = useState<User>(defaultUser)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [isBarOwner, setIsBarOwner] = useState(false)
   const [barOwnerBar, setBarOwnerBar] = useState<BarOwnerData | null>(null)
@@ -190,7 +216,6 @@ export function ShipProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { requestLocation() }, [requestLocation])
 
-  // Convert barOwnerBar → Bar so it appears in the list for regular users
   const ownerBarAsBar: Bar | null = useMemo(() => {
     if (!barOwnerBar || !barOwnerBar.isOpen || !barOwnerBar.coordinates) return null
     return {
@@ -222,7 +247,6 @@ export function ShipProvider({ children }: { children: ReactNode }) {
         }))
       : allBars
 
-    // Filter by city when we know the user's city
     const cityFiltered =
       locationCityRaw
         ? mapped.filter((bar) =>
@@ -234,49 +258,119 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     return userLocation ? cityFiltered.sort((a, b) => a.distance - b.distance) : cityFiltered
   }, [userLocation, allBars, locationCityRaw])
 
-  const login = useCallback(async (_email: string, _password: string) => {
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+  const login = useCallback(async (email: string, password: string) => {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error || 'Erro ao entrar.')
+    setUser({ ...defaultUser, ...data.user })
     setIsBarOwner(false)
     setIsAuthenticated(true)
     setCurrentScreen('home')
   }, [])
 
-  const loginAsBar = useCallback(async (_email: string, _password: string) => {
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+  const loginAsBar = useCallback(async (email: string, password: string) => {
+    const res = await fetch('/api/auth/login-bar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error || 'Erro ao entrar como bar.')
+
     setIsBarOwner(true)
     setIsAuthenticated(true)
-    // Demo bar pre-loaded for demo login
-    setBarOwnerBar({
-      name: 'Meu Bar Demo',
-      address: 'Rua Augusta, 2000 - São Paulo',
-      city: 'São Paulo',
-      description: 'Um bar incrível com ótimas drinks e música ao vivo.',
-      capacity: '120',
-      phone: '(11) 99999-9999',
-      category: 'Bar',
-      photo: 'https://images.unsplash.com/photo-1572116469696-31de0f17cc34?w=600&h=400&fit=crop',
-      coordinates: { lat: -23.5530, lng: -46.6420 },
-      isOpen: true,
-      usersOnline: 12,
-      shipsToday: 7,
-      rating: 4.8,
-    })
+
+    if (data.bar) {
+      setBarOwnerBar({
+        name: data.bar.name,
+        address: data.bar.address,
+        city: data.bar.city || '',
+        description: data.bar.description || '',
+        capacity: data.bar.capacity || '',
+        phone: data.bar.phone || '',
+        category: data.bar.category || 'Bar',
+        photo: data.bar.photo || '',
+        coordinates: data.bar.lat && data.bar.lng ? { lat: data.bar.lat, lng: data.bar.lng } : null,
+        isOpen: data.bar.is_open ?? false,
+        usersOnline: data.bar.users_online ?? 0,
+        shipsToday: data.bar.ships_today ?? 0,
+        rating: data.bar.rating ?? 0,
+      })
+    } else {
+      setBarOwnerBar(null)
+    }
+
     setCurrentScreen('bar-owner')
   }, [])
 
   const register = useCallback(async (data: RegisterData) => {
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-    setUser((prev) => ({ ...prev, name: data.name, age: data.age, bio: data.bio, interests: data.interests }))
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+    const json = await res.json()
+    if (!res.ok) throw new Error(json.error || 'Erro ao criar conta.')
+    setUser({ ...defaultUser, ...json.user })
     setIsBarOwner(false)
     setIsAuthenticated(true)
     setCurrentScreen('home')
+  }, [])
+
+  const createBarOwnerAccount = useCallback(async (data: CreateBarAccountData) => {
+    const res = await fetch('/api/auth/register-bar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: data.ownerName,
+        email: data.email,
+        password: data.password,
+        barName: data.barName,
+        address: data.address,
+        city: data.city,
+        description: data.description,
+        capacity: data.capacity,
+        phone: data.phone,
+        category: data.category,
+        photo: data.photo,
+        lat: data.coordinates?.lat ?? null,
+        lng: data.coordinates?.lng ?? null,
+      }),
+    })
+    const json = await res.json()
+    if (!res.ok) throw new Error(json.error || 'Erro ao cadastrar bar.')
+
+    setIsBarOwner(true)
+    setIsAuthenticated(true)
+    setBarOwnerBar({
+      name: data.barName,
+      address: data.address,
+      city: data.city,
+      description: data.description,
+      capacity: data.capacity,
+      phone: data.phone,
+      category: data.category,
+      photo: data.photo,
+      coordinates: data.coordinates,
+      isOpen: false,
+      usersOnline: 0,
+      shipsToday: 0,
+      rating: 0,
+    })
+    setCurrentScreen('bar-owner')
   }, [])
 
   const logout = useCallback(() => {
     setIsAuthenticated(false)
     setIsBarOwner(false)
+    setBarOwnerBar(null)
     setCurrentBar(null)
     setIsInRoom(false)
+    setUser(defaultUser)
     setCurrentScreen('login')
   }, [])
 
@@ -393,6 +487,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
         updateProfile,
         barOwnerBar,
         registerBar,
+        createBarOwnerAccount,
         toggleBarOpen,
         currentBar,
         selectedBar,

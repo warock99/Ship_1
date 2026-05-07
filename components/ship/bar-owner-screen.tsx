@@ -23,6 +23,10 @@ import {
   Anchor,
   ImagePlus,
   X,
+  User,
+  Mail,
+  Lock,
+  AlertCircle,
 } from 'lucide-react'
 
 const MapPicker = dynamic(
@@ -49,11 +53,15 @@ interface BarData {
 const CATEGORIES = ['Bar', 'Balada', 'Pub', 'Lounge', 'Cervejaria', 'Rooftop', 'Restaurante-Bar']
 
 export function BarOwnerScreen() {
-  const { logout, barOwnerBar, registerBar, toggleBarOpen } = useShip()
+  const { logout, barOwnerBar, registerBar, createBarOwnerAccount, toggleBarOpen } = useShip()
   const [view, setView] = useState<'dashboard' | 'register'>(barOwnerBar ? 'dashboard' : 'register')
   const [isLoading, setIsLoading] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
   const [photoPreview, setPhotoPreview] = useState<string>(barOwnerBar?.photo ?? '')
+  const [ownerName, setOwnerName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [form, setForm] = useState<BarData>({
     name: barOwnerBar?.name ?? '',
     address: barOwnerBar?.address ?? '',
@@ -92,19 +100,46 @@ export function BarOwnerScreen() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
+    setError('')
     if (!form.coordinates) {
-      alert('Por favor, selecione a localização do bar no mapa.')
+      setError('Por favor, selecione a localização do bar no mapa.')
       return
     }
     setIsLoading(true)
-    await new Promise((r) => setTimeout(r, 1000))
-    registerBar(form)
-    setIsLoading(false)
-    setSaved(true)
-    setTimeout(() => {
-      setSaved(false)
-      setView('dashboard')
-    }, 1500)
+    try {
+      if (!barOwnerBar) {
+        if (!ownerName || !email || !password) {
+          setError('Preencha seu nome, e-mail e senha.')
+          setIsLoading(false)
+          return
+        }
+        await createBarOwnerAccount({
+          ownerName,
+          email,
+          password,
+          barName: form.name,
+          address: form.address,
+          city: form.city,
+          description: form.description,
+          capacity: form.capacity,
+          phone: form.phone,
+          category: form.category,
+          photo: form.photo,
+          coordinates: form.coordinates,
+        })
+      } else {
+        registerBar(form)
+        setSaved(true)
+        setTimeout(() => {
+          setSaved(false)
+          setView('dashboard')
+        }, 1500)
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao cadastrar bar.')
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const set = (field: keyof BarData) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -300,6 +335,36 @@ export function BarOwnerScreen() {
                 </div>
               )}
 
+              {!barOwnerBar && (
+                <div className="rounded-2xl bg-secondary/30 border border-border/50 p-4 mb-5 space-y-4">
+                  <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Sua conta</p>
+                  <div className="space-y-2">
+                    <Label>Seu nome *</Label>
+                    <div className="relative">
+                      <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                      <Input placeholder="Nome do proprietário" value={ownerName} onChange={(e) => setOwnerName(e.target.value)}
+                        className="pl-9 bg-secondary/50 border-border/50 h-12" required />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>E-mail *</Label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                      <Input type="email" placeholder="contato@meubar.com" value={email} onChange={(e) => setEmail(e.target.value)}
+                        className="pl-9 bg-secondary/50 border-border/50 h-12" required />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Senha *</Label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                      <Input type="password" placeholder="Mínimo 6 caracteres" value={password} onChange={(e) => setPassword(e.target.value)}
+                        className="pl-9 bg-secondary/50 border-border/50 h-12" required />
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {barOwnerBar && (
                 <button
                   onClick={() => setView('dashboard')}
@@ -319,6 +384,17 @@ export function BarOwnerScreen() {
                   >
                     <CheckCircle className="w-5 h-5 text-ship-online" />
                     <p className="text-sm font-medium text-ship-online">Bar salvo com sucesso!</p>
+                  </motion.div>
+                )}
+                {error && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    className="flex items-center gap-2 px-4 py-3 rounded-xl bg-destructive/10 border border-destructive/30 mb-5"
+                  >
+                    <AlertCircle className="w-4 h-4 text-destructive flex-shrink-0" />
+                    <p className="text-sm text-destructive">{error}</p>
                   </motion.div>
                 )}
               </AnimatePresence>
