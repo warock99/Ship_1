@@ -771,7 +771,16 @@ export function ShipProvider({ children }: { children: ReactNode }) {
         const data = await res.json()
         if (data.message) {
           const saved: Message = { ...data.message, createdAt: new Date(data.message.createdAt) }
-          setMessages((prev) => prev.map((m) => (m.id === tempId ? saved : m)))
+          setMessages((prev) => {
+            const hasTempId = prev.some((m) => m.id === tempId)
+            const hasSavedId = prev.some((m) => m.id === saved.id)
+            if (hasTempId) {
+              return prev.map((m) => (m.id === tempId ? saved : m))
+            } else if (!hasSavedId) {
+              return [...prev.filter((m) => m.matchId !== matchId || m.id !== tempId), saved]
+            }
+            return prev
+          })
           setMatches((prev) => prev.map((m) => (m.id === matchId ? { ...m, lastMessage: saved } : m)))
         }
       } catch {

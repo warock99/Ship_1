@@ -10,15 +10,22 @@ import { mockUsers } from '@/lib/mock-data'
 import { MessageCircle, Heart, Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 
+const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&h=500&fit=crop'
+
 export function MatchesScreen() {
-  const { matches, setCurrentScreen } = useShip()
+  const { matches, setCurrentScreen, setSelectedMatchId: setProviderMatchId, user, knownUsers } = useShip()
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
 
   // Get user data for each match
   const matchesWithUsers = matches.map(match => {
-    const otherUserId = match.users.find(id => id !== 'current-user')
-    const otherUser = mockUsers.find(u => u.id === otherUserId)
+    const otherUserId = match.users.find(id => id !== user.id && id !== 'current-user')
+    const otherUser =
+      (otherUserId ? knownUsers[otherUserId] : undefined) ||
+      mockUsers.find(u => u.id === otherUserId)
+    if (otherUser && !otherUser.photo) {
+      return { ...match, otherUser: { ...otherUser, photo: DEFAULT_PHOTO } }
+    }
     return { ...match, otherUser }
   }).filter(m => m.otherUser)
 
@@ -26,11 +33,21 @@ export function MatchesScreen() {
     m.otherUser?.name.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
+  const handleOpenChat = (matchId: string) => {
+    setProviderMatchId(matchId)
+    setSelectedMatchId(matchId)
+  }
+
+  const handleBack = () => {
+    setProviderMatchId(null)
+    setSelectedMatchId(null)
+  }
+
   if (selectedMatchId) {
     return (
       <ChatScreen
         matchId={selectedMatchId}
-        onBack={() => setSelectedMatchId(null)}
+        onBack={handleBack}
       />
     )
   }
@@ -84,7 +101,7 @@ export function MatchesScreen() {
               {filteredMatches.slice(0, 5).map((match, index) => (
                 <motion.button
                   key={match.id}
-                  onClick={() => setSelectedMatchId(match.id)}
+                  onClick={() => handleOpenChat(match.id)}
                   className="flex-shrink-0 group"
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
@@ -132,7 +149,7 @@ export function MatchesScreen() {
                 {filteredMatches.map((match, index) => (
                   <motion.button
                     key={match.id}
-                    onClick={() => setSelectedMatchId(match.id)}
+                    onClick={() => handleOpenChat(match.id)}
                     className="w-full flex items-center gap-3 p-3 rounded-xl bg-card border border-border/50 hover:border-primary/30 transition-all"
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
