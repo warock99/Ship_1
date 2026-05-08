@@ -206,9 +206,11 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   const chatPollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const userRef = useRef(user)
   const currentBarRef = useRef(currentBar)
+  const isInRoomRef = useRef(isInRoom)
   const selectedMatchIdRef = useRef<string | null>(null)
   useEffect(() => { userRef.current = user }, [user])
   useEffect(() => { currentBarRef.current = currentBar }, [currentBar])
+  useEffect(() => { isInRoomRef.current = isInRoom }, [isInRoom])
   useEffect(() => { selectedMatchIdRef.current = selectedMatchId }, [selectedMatchId])
 
   useEffect(() => {
@@ -598,6 +600,31 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     (barId: string) => {
       const bar = allBars.find((b) => b.id === barId)
       if (!bar) return
+
+      // If user is already in a DIFFERENT bar, auto-checkout before entering new one
+      const prevBar = currentBarRef.current
+      if (isInRoomRef.current && prevBar && prevBar.id !== barId) {
+        if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
+        const uid = userRef.current.id
+        if (isDbId(prevBar.id) && isDbId(uid)) {
+          fetch('/api/bars/checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: uid, barId: prevBar.id }),
+          }).catch(() => {})
+        }
+        setIsInRoom(false)
+        setCurrentBar(null)
+        setUsersInRoom([])
+      }
+
+      // If returning to the SAME bar already entered, just navigate back
+      if (isInRoomRef.current && prevBar && prevBar.id === barId) {
+        setSelectedBar(bar)
+        setCurrentScreen('bar')
+        return
+      }
+
       setSelectedBar(bar)
       if (isDbId(barId)) {
         fetchRoomUsers(barId, userRef.current.id)

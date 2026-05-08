@@ -6,7 +6,7 @@ import Image from 'next/image'
 import { useShip } from './ship-provider'
 import { SwipeCard } from './swipe-card'
 import { MatchModal } from './match-modal'
-import { ArrowLeft, Users, MapPin, Wifi, Lock, UserRound, AlertTriangle, Navigation } from 'lucide-react'
+import { ArrowLeft, Users, MapPin, Wifi, Lock, UserRound, AlertTriangle, Navigation, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { User } from '@/lib/types'
 
@@ -85,7 +85,7 @@ export function BarScreen() {
         <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background" />
 
         <button
-          onClick={exitRoom}
+          onClick={() => setCurrentScreen('home')}
           className="absolute top-4 left-4 w-10 h-10 bg-background/80 backdrop-blur-sm rounded-full flex items-center justify-center z-10"
         >
           <ArrowLeft className="w-5 h-5" />
@@ -323,6 +323,14 @@ export function BarScreen() {
             {availableUsers.length === 0 && (
               <p className="text-center text-sm text-muted-foreground mt-3">Você já viu todas as pessoas aqui</p>
             )}
+
+            <button
+              onClick={exitRoom}
+              className="w-full mt-4 h-11 flex items-center justify-center gap-2 rounded-xl border border-border/50 text-sm text-muted-foreground hover:text-destructive hover:border-destructive/40 transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+              Sair do bar
+            </button>
           </motion.div>
         ) : (
           <SwipeCard

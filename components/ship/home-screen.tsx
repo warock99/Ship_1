@@ -10,7 +10,7 @@ import { ShipHeartLogo } from './ship-heart-logo'
 import { Input } from '@/components/ui/input'
 
 export function HomeScreen() {
-  const { barsWithDistance, locationCity, locationLoading, requestLocation, userLocation } = useShip()
+  const { barsWithDistance, locationCity, locationLoading, requestLocation, userLocation, isInRoom, currentBar, exitRoom, setCurrentScreen } = useShip()
   const [searchQuery, setSearchQuery] = useState('')
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list')
 
@@ -97,6 +97,32 @@ export function HomeScreen() {
           </div>
         </div>
       </motion.header>
+
+      {isInRoom && currentBar && (
+        <motion.div
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mx-4 mt-3 rounded-2xl bg-gradient-to-r from-primary/15 to-accent/15 border border-primary/25 px-4 py-3 flex items-center gap-3"
+        >
+          <div className="w-2.5 h-2.5 rounded-full bg-ship-online animate-pulse flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold truncate">{currentBar.name}</p>
+            <p className="text-xs text-muted-foreground">Você está conectado neste bar</p>
+          </div>
+          <button
+            onClick={() => setCurrentScreen('bar')}
+            className="text-xs font-semibold text-primary px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors flex-shrink-0"
+          >
+            Voltar
+          </button>
+          <button
+            onClick={exitRoom}
+            className="text-xs font-semibold text-muted-foreground px-3 py-1.5 rounded-lg hover:bg-secondary/80 transition-colors flex-shrink-0"
+          >
+            Sair
+          </button>
+        </motion.div>
+      )}
 
       <main className="px-4 py-4">
         {viewMode === 'list' ? (
