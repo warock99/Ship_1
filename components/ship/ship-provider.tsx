@@ -94,7 +94,7 @@ interface ShipContextType {
   checkMatch: (userId: string) => boolean
 
   messages: Message[]
-  sendMessage: (matchId: string, content: string) => void
+  sendMessage: (matchId: string, content: string) => Promise<void>
   getMessagesForMatch: (matchId: string) => Message[]
 
   selectedMatchId: string | null
@@ -190,7 +190,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   const [matches, setMatches] = useState<Match[]>(mockMatches)
   const [likedUsers, setLikedUsers] = useState<string[]>([])
   const [passedUsers, setPassedUsers] = useState<string[]>([])
-  const [messages, setMessages] = useState<Message[]>(mockMessages)
+  const [messages, setMessages] = useState<Message[]>([])
   const [currentScreen, setCurrentScreen] = useState<Screen>('login')
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null)
@@ -203,14 +203,18 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   })
 
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const chatPollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const userRef = useRef(user)
   const currentBarRef = useRef(currentBar)
+  const selectedMatchIdRef = useRef<string | null>(null)
   useEffect(() => { userRef.current = user }, [user])
   useEffect(() => { currentBarRef.current = currentBar }, [currentBar])
+  useEffect(() => { selectedMatchIdRef.current = selectedMatchId }, [selectedMatchId])
 
   useEffect(() => {
     return () => {
       if (pollRef.current) clearInterval(pollRef.current)
+      if (chatPollRef.current) clearInterval(chatPollRef.current)
     }
   }, [])
 
@@ -311,6 +315,44 @@ export function ShipProvider({ children }: { children: ReactNode }) {
       }
     } catch {}
   }, [])
+
+  const loadChatMessages = useCallback(async (matchId: string) => {
+    if (!isDbId(matchId)) return
+    try {
+      const res = await fetch(`/api/messages/${matchId}`)
+      if (!res.ok) return
+      const data = await res.json()
+      if (Array.isArray(data.messages)) {
+        const dbMessages: Message[] = data.messages.map((m: Message & { createdAt: string }) => ({
+          ...m,
+          createdAt: new Date(m.createdAt),
+        }))
+        setMessages((prev) => {
+          const others = prev.filter((m) => m.matchId !== matchId)
+          return [...others, ...dbMessages]
+        })
+        if (dbMessages.length > 0) {
+          const lastMsg = dbMessages[dbMessages.length - 1]
+          setMatches((prev) =>
+            prev.map((m) => (m.id === matchId ? { ...m, lastMessage: lastMsg } : m))
+          )
+        }
+      }
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    if (chatPollRef.current) { clearInterval(chatPollRef.current); chatPollRef.current = null }
+    if (!selectedMatchId || !isDbId(selectedMatchId)) return
+    loadChatMessages(selectedMatchId)
+    chatPollRef.current = setInterval(() => {
+      const mid = selectedMatchIdRef.current
+      if (mid && isDbId(mid)) loadChatMessages(mid)
+    }, 4000)
+    return () => {
+      if (chatPollRef.current) { clearInterval(chatPollRef.current); chatPollRef.current = null }
+    }
+  }, [selectedMatchId, loadChatMessages])
 
   const fetchRoomUsers = useCallback(async (barId: string, userId: string) => {
     if (!isDbId(barId)) {
@@ -502,6 +544,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ userId: uid, barId: bar.id }),
       }).catch(() => {})
     }
+    if (chatPollRef.current) { clearInterval(chatPollRef.current); chatPollRef.current = null }
     setIsAuthenticated(false)
     setIsBarOwner(false)
     setBarOwnerBar(null)
@@ -510,7 +553,9 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     setUser(defaultUser)
     setUsersInRoom([])
     setKnownUsers({})
-    setMatches(mockMatches)
+    setMatches([])
+    setMessages([])
+    setSelectedMatchId(null)
     setCurrentScreen('login')
   }, [])
 
@@ -674,17 +719,37 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   )
 
   const sendMessage = useCallback(
-    (matchId: string, content: string) => {
-      const newMessage: Message = {
-        id: `msg-${Date.now()}`,
+    async (matchId: string, content: string) => {
+      const uid = userRef.current.id || 'current-user'
+      const tempId = `msg-${Date.now()}`
+      const optimistic: Message = {
+        id: tempId,
         matchId,
-        senderId: userRef.current.id || 'current-user',
+        senderId: uid,
         content,
         createdAt: new Date(),
         read: false,
       }
-      setMessages((prev) => [...prev, newMessage])
-      setMatches((prev) => prev.map((m) => (m.id === matchId ? { ...m, lastMessage: newMessage } : m)))
+      setMessages((prev) => [...prev, optimistic])
+      setMatches((prev) => prev.map((m) => (m.id === matchId ? { ...m, lastMessage: optimistic } : m)))
+
+      if (!isDbId(matchId) || !isDbId(uid)) return
+
+      try {
+        const res = await fetch('/api/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ matchId, senderId: uid, content }),
+        })
+        const data = await res.json()
+        if (data.message) {
+          const saved: Message = { ...data.message, createdAt: new Date(data.message.createdAt) }
+          setMessages((prev) => prev.map((m) => (m.id === tempId ? saved : m)))
+          setMatches((prev) => prev.map((m) => (m.id === matchId ? { ...m, lastMessage: saved } : m)))
+        }
+      } catch {
+        // keep optimistic message on network failure
+      }
     },
     []
   )

@@ -19,6 +19,7 @@ const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1472099645785-5658abf4f
 export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
   const { matches, getMessagesForMatch, sendMessage, user, knownUsers, selectedMatchId, setSelectedMatchId, setCurrentScreen } = useShip()
   const [newMessage, setNewMessage] = useState('')
+  const [isSending, setIsSending] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   const activeMatchId = propMatchId ?? selectedMatchId
@@ -41,10 +42,16 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
     }
   }
 
-  const handleSend = () => {
-    if (!newMessage.trim() || !activeMatchId) return
-    sendMessage(activeMatchId, newMessage.trim())
+  const handleSend = async () => {
+    if (!newMessage.trim() || !activeMatchId || isSending) return
+    const text = newMessage.trim()
     setNewMessage('')
+    setIsSending(true)
+    try {
+      await sendMessage(activeMatchId, text)
+    } finally {
+      setIsSending(false)
+    }
   }
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -258,15 +265,15 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
           </div>
           <motion.button
             onClick={handleSend}
-            disabled={!newMessage.trim()}
+            disabled={!newMessage.trim() || isSending}
             className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
-              newMessage.trim()
+              newMessage.trim() && !isSending
                 ? 'bg-gradient-to-r from-primary to-accent text-primary-foreground'
                 : 'bg-secondary text-muted-foreground'
             }`}
             whileTap={{ scale: 0.9 }}
           >
-            <Send className="w-5 h-5" />
+            <Send className={`w-5 h-5 ${isSending ? 'opacity-50' : ''}`} />
           </motion.button>
         </div>
       </motion.div>
