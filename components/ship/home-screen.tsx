@@ -132,32 +132,34 @@ export function HomeScreen() {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.1 }}
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold">
-                {hasLocation ? `Bares em ${locationCity.split(',')[0]}` : 'Bares próximos'}
-              </h2>
-              <span className="text-sm text-muted-foreground">{filteredBars.length} encontrados</span>
-            </div>
+            {hasLocation && (
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold">
+                  {`Bares em ${locationCity.split(',')[0]}`}
+                </h2>
+                <span className="text-sm text-muted-foreground">{filteredBars.length} encontrados</span>
+              </div>
+            )}
 
             {/* No location granted */}
             {!hasLocation && !locationLoading && (
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex items-start gap-3 px-4 py-3.5 rounded-xl bg-primary/10 border border-primary/20 mb-1"
+                className="flex flex-col items-center py-12 text-center"
               >
-                <Navigation className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                <div className="flex-1">
-                  <p className="text-sm font-semibold">Ative a localização</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Para ver apenas bares da sua cidade, permita o acesso à sua localização.
-                  </p>
+                <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+                  <Navigation className="w-8 h-8 text-primary" />
                 </div>
+                <p className="text-base font-semibold mb-1">Localização necessária</p>
+                <p className="text-sm text-muted-foreground mb-5">
+                  Ative a localização para ver os bares da sua cidade.
+                </p>
                 <button
                   onClick={requestLocation}
-                  className="text-xs font-semibold text-primary hover:opacity-80 transition-opacity flex-shrink-0 mt-0.5"
+                  className="px-6 py-3 bg-gradient-to-r from-primary to-accent text-primary-foreground rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
                 >
-                  Ativar
+                  Ativar localização
                 </button>
               </motion.div>
             )}
@@ -191,18 +193,20 @@ export function HomeScreen() {
               </motion.div>
             )}
 
-            <div className="space-y-3">
-              {filteredBars.map((bar, index) => (
-                <motion.div
-                  key={bar.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.1 }}
-                >
-                  <BarCard bar={bar} />
-                </motion.div>
-              ))}
-            </div>
+            {hasLocation && (
+              <div className="space-y-3">
+                {filteredBars.map((bar, index) => (
+                  <motion.div
+                    key={bar.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                  >
+                    <BarCard bar={bar} />
+                  </motion.div>
+                ))}
+              </div>
+            )}
           </motion.div>
         ) : (
           <motion.div

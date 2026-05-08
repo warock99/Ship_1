@@ -206,7 +206,7 @@ export function BarScreen() {
             <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 mb-4 flex gap-3">
               <Lock className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-medium">Entre no Ship para ver quem está aqui</p>
+                <p className="text-sm font-medium">Entre no bar para ver quem está aqui</p>
                 <p className="text-xs text-muted-foreground mt-1">
                   Você precisa estar a menos de {GEOFENCE_RADIUS_M}m do bar.
                 </p>
@@ -272,7 +272,7 @@ export function BarScreen() {
               ) : isNearBar ? (
                 <>
                   <Users className="w-5 h-5 mr-2" />
-                  Entrar no Ship ✓
+                  Entrar no bar ✓
                 </>
               ) : (
                 <>
