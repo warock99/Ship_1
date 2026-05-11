@@ -317,7 +317,7 @@ export function BarScreen() {
               disabled={availableUsers.length === 0}
             >
               <Users className="w-5 h-5 mr-2" />
-              Começar a dar match
+              Começar a shipar
             </Button>
 
             {availableUsers.length === 0 && (
