@@ -230,7 +230,14 @@ export function ShipProvider({ children }: { children: ReactNode }) {
       setIsAuthenticated(true)
       if (session.isBarOwner && session.barOwnerBar) {
         setIsBarOwner(true)
-        setBarOwnerBar(session.barOwnerBar)
+        const restoredBar = session.barOwnerBar
+        if (restoredBar.coordinates) {
+          restoredBar.coordinates = {
+            lat: parseFloat(restoredBar.coordinates.lat),
+            lng: parseFloat(restoredBar.coordinates.lng),
+          }
+        }
+        setBarOwnerBar(restoredBar)
         setCurrentScreen('bar-owner')
       } else {
         setCurrentScreen('home')
@@ -462,7 +469,7 @@ export function ShipProvider({ children }: { children: ReactNode }) {
         phone: data.bar.phone || '',
         category: data.bar.category || 'Bar',
         photo: data.bar.photo || '',
-        coordinates: data.bar.lat && data.bar.lng ? { lat: data.bar.lat, lng: data.bar.lng } : null,
+        coordinates: data.bar.lat && data.bar.lng ? { lat: parseFloat(data.bar.lat), lng: parseFloat(data.bar.lng) } : null,
         isOpen: data.bar.is_open ?? false,
         usersOnline: data.bar.users_online ?? 0,
         shipsToday: data.bar.ships_today ?? 0,

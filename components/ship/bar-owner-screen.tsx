@@ -257,7 +257,7 @@ export function BarOwnerScreen() {
                   <div>
                     <p className="text-xs font-semibold text-ship-online">Localização registrada no mapa</p>
                     <p className="text-[11px] text-muted-foreground">
-                      {barOwnerBar.coordinates.lat.toFixed(5)}, {barOwnerBar.coordinates.lng.toFixed(5)}
+                      {Number(barOwnerBar.coordinates.lat).toFixed(5)}, {Number(barOwnerBar.coordinates.lng).toFixed(5)}
                     </p>
                   </div>
                 </div>
