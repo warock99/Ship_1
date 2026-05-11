@@ -18,7 +18,8 @@ interface ChatScreenProps {
 const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&h=500&fit=crop'
 
 export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
-  const { matches, getMessagesForMatch, sendMessage, user, knownUsers, selectedMatchId, setSelectedMatchId, setCurrentScreen } = useShip()
+  const { matches, getMessagesForMatch, sendMessage, user, knownUsers, selectedMatchId, setSelectedMatchId, setCurrentScreen, settings } = useShip()
+  const { showOnlineStatus } = settings.privacy
   const { t } = useAppSettings()
   const [newMessage, setNewMessage] = useState('')
   const [isSending, setIsSending] = useState(false)
@@ -149,14 +150,14 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
                   className="object-cover"
                 />
               </div>
-              {otherUser.isOnline && (
+              {showOnlineStatus && otherUser.isOnline && (
                 <span className="absolute bottom-0 right-0 w-3 h-3 bg-ship-online border-2 border-background rounded-full" />
               )}
             </div>
             <div>
               <h2 className="font-semibold">{otherUser.name}</h2>
               <p className="text-xs text-muted-foreground">
-                {otherUser.isOnline ? c.onlineNow : c.offline}
+                {showOnlineStatus ? (otherUser.isOnline ? c.onlineNow : c.offline) : ''}
               </p>
             </div>
           </div>

@@ -31,7 +31,7 @@ interface Settings {
   privacy: {
     showOnlineStatus: boolean
     showDistance: boolean
-    showAge: true
+    showAge: boolean
   }
 }
 

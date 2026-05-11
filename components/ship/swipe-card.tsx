@@ -15,7 +15,8 @@ interface SwipeCardProps {
 }
 
 export function SwipeCard({ users, onMatch, onClose }: SwipeCardProps) {
-  const { likeUser, passUser } = useShip()
+  const { likeUser, passUser, settings } = useShip()
+  const { showOnlineStatus, showAge } = settings.privacy
   const [currentIndex, setCurrentIndex] = useState(0)
   const [exitX, setExitX] = useState(0)
 
@@ -168,9 +169,9 @@ export function SwipeCard({ users, onMatch, onClose }: SwipeCardProps) {
                   <div className="flex items-end justify-between">
                     <div>
                       <h3 className="text-2xl font-bold text-white">
-                        {currentUser.name}, {currentUser.age}
+                        {currentUser.name}{showAge ? `, ${currentUser.age}` : ''}
                       </h3>
-                      {currentUser.isOnline && (
+                      {showOnlineStatus && currentUser.isOnline && (
                         <div className="flex items-center gap-1 mt-1">
                           <span className="w-2 h-2 bg-ship-online rounded-full" />
                           <span className="text-sm text-white/80">Online agora</span>

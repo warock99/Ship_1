@@ -11,7 +11,8 @@ interface BarCardProps {
 }
 
 export function BarCard({ bar }: BarCardProps) {
-  const { selectBar } = useShip()
+  const { selectBar, settings } = useShip()
+  const { showDistance } = settings.privacy
 
   return (
     <motion.div
@@ -36,10 +37,12 @@ export function BarCard({ bar }: BarCardProps) {
         </div>
 
         {/* Distance badge */}
-        <div className="absolute bottom-3 left-3 bg-background/80 backdrop-blur-sm rounded-full px-3 py-1.5 flex items-center gap-1.5">
-          <Navigation className="w-3 h-3 text-primary" />
-          <span className="text-xs font-medium">{bar.distance} km</span>
-        </div>
+        {showDistance && (
+          <div className="absolute bottom-3 left-3 bg-background/80 backdrop-blur-sm rounded-full px-3 py-1.5 flex items-center gap-1.5">
+            <Navigation className="w-3 h-3 text-primary" />
+            <span className="text-xs font-medium">{bar.distance} km</span>
+          </div>
+        )}
       </div>
 
       <div className="p-4">

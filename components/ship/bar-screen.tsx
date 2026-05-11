@@ -34,7 +34,9 @@ export function BarScreen() {
     setCurrentScreen,
     userLocation,
     requestLocation,
+    settings,
   } = useShip()
+  const { showOnlineStatus, showAge, showDistance } = settings.privacy
 
   const [showSwipe, setShowSwipe] = useState(false)
   const [matchedUser, setMatchedUser] = useState<User | null>(null)
@@ -99,7 +101,7 @@ export function BarScreen() {
         )}
 
         {/* Distance badge */}
-        {distanceToBar !== null && !isInRoom && (
+        {showDistance && distanceToBar !== null && !isInRoom && (
           <div className={`absolute bottom-16 right-4 backdrop-blur-sm rounded-full px-3 py-1.5 flex items-center gap-1.5 z-10 ${
             isNearBar ? 'bg-ship-online/80' : 'bg-background/80'
           }`}>
@@ -298,8 +300,8 @@ export function BarScreen() {
                     <Image src={user.photo} alt={user.name} fill className="object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
                     <div className="absolute bottom-3 left-3 right-3">
-                      <p className="text-white font-semibold">{user.name}, {user.age}</p>
-                      {user.isOnline && (
+                      <p className="text-white font-semibold">{user.name}{showAge ? `, ${user.age}` : ''}</p>
+                      {showOnlineStatus && user.isOnline && (
                         <div className="flex items-center gap-1 mt-1">
                           <span className="w-2 h-2 bg-ship-online rounded-full" />
                           <span className="text-xs text-white/80">Online agora</span>
