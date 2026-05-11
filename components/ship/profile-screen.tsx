@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
 import { useShip } from './ship-provider'
+import { useAppSettings } from '@/lib/theme-language-context'
 import { BottomNav } from './bottom-nav'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,14 +24,9 @@ import {
   MapPin
 } from 'lucide-react'
 
-const interests = [
-  'Música', 'Viagens', 'Fotografia', 'Cerveja', 'Vinhos', 'Coquetel',
-  'Dança', 'Arte', 'Esportes', 'Jogos', 'Cinema', 'Gastronomia',
-  'Tecnologia', 'Natureza', 'Fitness', 'Leitura', 'Música ao Vivo', 'DJ'
-]
-
 export function ProfileScreen() {
   const { user, updateProfile, logout, matches, setCurrentScreen } = useShip()
+  const { t } = useAppSettings()
   const [isEditing, setIsEditing] = useState(false)
   const [editData, setEditData] = useState({
     name: user.name,
@@ -40,7 +36,9 @@ export function ProfileScreen() {
   })
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  // Sincroniza editData quando user muda ou quando começa a editar
+  const p = t.profile
+  const interests = t.interests
+
   useEffect(() => {
     if (isEditing) {
       setEditData({
@@ -84,15 +82,14 @@ export function ProfileScreen() {
   }
 
   const menuItems = [
-    { icon: Settings, label: 'Configurações', action: () => setCurrentScreen('settings') },
-    { icon: Shield, label: 'Privacidade', action: () => setCurrentScreen('privacy') },
-    { icon: Bell, label: 'Notificações', action: () => setCurrentScreen('notifications') },
-    { icon: HelpCircle, label: 'Ajuda', action: () => {} },
+    { icon: Settings, label: p.settingsLabel, action: () => setCurrentScreen('settings') },
+    { icon: Shield, label: p.privacy, action: () => setCurrentScreen('privacy') },
+    { icon: Bell, label: p.notifications, action: () => setCurrentScreen('notifications') },
+    { icon: HelpCircle, label: p.help, action: () => {} },
   ]
 
   return (
     <div className="min-h-screen pb-20">
-      {/* Header */}
       <motion.header
         className="relative h-48 overflow-hidden"
         initial={{ opacity: 0 }}
@@ -100,8 +97,7 @@ export function ProfileScreen() {
       >
         <div className="absolute inset-0 bg-gradient-to-br from-primary/30 via-background to-accent/30" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent" />
-        
-        {/* Edit button */}
+
         <motion.button
           onClick={() => setIsEditing(!isEditing)}
           className="absolute top-4 right-4 w-10 h-10 bg-background/80 backdrop-blur-sm rounded-full flex items-center justify-center z-10"
@@ -111,7 +107,6 @@ export function ProfileScreen() {
         </motion.button>
       </motion.header>
 
-      {/* Profile photo */}
       <motion.div
         className="relative -mt-20 px-4 z-10"
         initial={{ opacity: 0, y: 20 }}
@@ -151,7 +146,6 @@ export function ProfileScreen() {
         </div>
       </motion.div>
 
-      {/* Profile info */}
       <div className="px-4 mt-4">
         <AnimatePresence mode="wait">
           {isEditing ? (
@@ -163,7 +157,7 @@ export function ProfileScreen() {
               className="space-y-4"
             >
               <div className="space-y-2">
-                <Label htmlFor="name">Nome</Label>
+                <Label htmlFor="name">{p.name}</Label>
                 <Input
                   id="name"
                   value={editData.name}
@@ -173,7 +167,7 @@ export function ProfileScreen() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="bio">Bio</Label>
+                <Label htmlFor="bio">{p.bio}</Label>
                 <Textarea
                   id="bio"
                   value={editData.bio}
@@ -187,7 +181,7 @@ export function ProfileScreen() {
               </div>
 
               <div className="space-y-2">
-                <Label>Interesses</Label>
+                <Label>{p.interests}</Label>
                 <div className="flex flex-wrap gap-2">
                   {interests.map((interest) => {
                     const isSelected = editData.interests.includes(interest)
@@ -214,7 +208,7 @@ export function ProfileScreen() {
                 onClick={handleSave}
                 className="w-full h-12 bg-gradient-to-r from-primary to-accent hover:opacity-90 text-primary-foreground font-semibold"
               >
-                Salvar alterações
+                {p.save}
               </Button>
             </motion.div>
           ) : (
@@ -227,11 +221,10 @@ export function ProfileScreen() {
               <h1 className="text-2xl font-bold">{user.name}, {user.age}</h1>
               <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
                 <MapPin className="w-4 h-4" />
-                <span>São Paulo, SP</span>
+                <span>{p.location}</span>
               </div>
               <p className="text-foreground/80 mt-3">{user.bio}</p>
 
-              {/* Interests */}
               <div className="flex flex-wrap gap-2 mt-4">
                 {user.interests.map((interest) => (
                   <span
@@ -243,23 +236,21 @@ export function ProfileScreen() {
                 ))}
               </div>
 
-              {/* Stats */}
               <div className="flex gap-6 mt-6 pt-6 border-t border-border/50">
                 <div className="text-center">
                   <p className="text-2xl font-bold text-primary">{matches.length}</p>
-                  <p className="text-sm text-muted-foreground">Matches</p>
+                  <p className="text-sm text-muted-foreground">{p.matches}</p>
                 </div>
                 <div className="text-center">
                   <p className="text-2xl font-bold text-accent">12</p>
-                  <p className="text-sm text-muted-foreground">Bares visitados</p>
+                  <p className="text-sm text-muted-foreground">{p.barsVisited}</p>
                 </div>
                 <div className="text-center">
                   <p className="text-2xl font-bold">45</p>
-                  <p className="text-sm text-muted-foreground">Curtidas</p>
+                  <p className="text-sm text-muted-foreground">{p.likes}</p>
                 </div>
               </div>
 
-              {/* Menu */}
               <div className="mt-6 space-y-2">
                 {menuItems.map(({ icon: Icon, label, action }) => (
                   <button
@@ -273,13 +264,12 @@ export function ProfileScreen() {
                   </button>
                 ))}
 
-                {/* Logout */}
                 <button
                   onClick={logout}
                   className="w-full flex items-center gap-3 p-4 rounded-xl bg-destructive/10 border border-destructive/20 hover:bg-destructive/20 transition-all"
                 >
                   <LogOut className="w-5 h-5 text-destructive" />
-                  <span className="flex-1 text-left font-medium text-destructive">Sair</span>
+                  <span className="flex-1 text-left font-medium text-destructive">{p.logout}</span>
                 </button>
               </div>
             </motion.div>

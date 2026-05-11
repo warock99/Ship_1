@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { Toaster } from '@/components/ui/sonner'
 import { ShipProvider } from '@/components/ship/ship-provider'
+import { ThemeLanguageProvider } from '@/lib/theme-language-context'
 import { SwRegister } from '@/components/sw-register'
 import './globals.css'
 
@@ -57,10 +58,12 @@ export default function RootLayout({
         <link rel="apple-touch-startup-image" href="/icon-512.png" />
       </head>
       <body className="font-sans antialiased min-h-screen">
-        <ShipProvider>
-          {children}
-          <Toaster position="top-center" />
-        </ShipProvider>
+        <ThemeLanguageProvider>
+          <ShipProvider>
+            {children}
+            <Toaster position="top-center" />
+          </ShipProvider>
+        </ThemeLanguageProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
         <SwRegister />
       </body>

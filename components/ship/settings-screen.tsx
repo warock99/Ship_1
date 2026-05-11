@@ -2,24 +2,26 @@
 
 import { motion } from 'framer-motion'
 import { useShip } from './ship-provider'
+import { useAppSettings } from '@/lib/theme-language-context'
 import { BottomNav } from './bottom-nav'
 import {
   ArrowLeft,
   Moon,
+  Flower2,
   Globe,
   Trash2,
   Info,
-  ChevronRight,
 } from 'lucide-react'
-import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 
 export function SettingsScreen() {
   const { setCurrentScreen } = useShip()
+  const { theme, setTheme, language, setLanguage, t } = useAppSettings()
+
+  const s = t.settings
 
   return (
     <div className="min-h-screen pb-20">
-      {/* Header */}
       <motion.header
         className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-border/50 px-4 py-4"
         initial={{ opacity: 0, y: -20 }}
@@ -32,7 +34,7 @@ export function SettingsScreen() {
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-xl font-bold">Configurações</h1>
+          <h1 className="text-xl font-bold">{s.title}</h1>
         </div>
       </motion.header>
 
@@ -44,18 +46,40 @@ export function SettingsScreen() {
           transition={{ delay: 0.1 }}
         >
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-            Aparência
+            {s.appearance}
           </h2>
           <div className="bg-card rounded-xl border border-border/50 divide-y divide-border/50">
-            <div className="flex items-center justify-between p-4">
+            {/* Dark mode option */}
+            <button
+              onClick={() => setTheme('dark')}
+              className="w-full flex items-center justify-between p-4 transition-colors hover:bg-secondary/30"
+            >
               <div className="flex items-center gap-3">
                 <Moon className="w-5 h-5 text-muted-foreground" />
-                <Label htmlFor="dark-mode" className="font-medium cursor-pointer">
-                  Modo escuro
-                </Label>
+                <Label className="font-medium cursor-pointer">{s.darkMode}</Label>
               </div>
-              <Switch id="dark-mode" defaultChecked />
-            </div>
+              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
+                theme === 'dark' ? 'border-primary bg-primary' : 'border-muted-foreground'
+              }`}>
+                {theme === 'dark' && <div className="w-2 h-2 rounded-full bg-primary-foreground" />}
+              </div>
+            </button>
+
+            {/* Rose mode option */}
+            <button
+              onClick={() => setTheme('rose')}
+              className="w-full flex items-center justify-between p-4 transition-colors hover:bg-secondary/30"
+            >
+              <div className="flex items-center gap-3">
+                <Flower2 className="w-5 h-5 text-muted-foreground" />
+                <Label className="font-medium cursor-pointer">{s.roseMode}</Label>
+              </div>
+              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
+                theme === 'rose' ? 'border-primary bg-primary' : 'border-muted-foreground'
+              }`}>
+                {theme === 'rose' && <div className="w-2 h-2 rounded-full bg-primary-foreground" />}
+              </div>
+            </button>
           </div>
         </motion.section>
 
@@ -66,17 +90,36 @@ export function SettingsScreen() {
           transition={{ delay: 0.2 }}
         >
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-            Idioma
+            {s.language}
           </h2>
-          <div className="bg-card rounded-xl border border-border/50">
-            <button className="w-full flex items-center justify-between p-4">
+          <div className="bg-card rounded-xl border border-border/50 divide-y divide-border/50">
+            <button
+              onClick={() => setLanguage('pt')}
+              className="w-full flex items-center justify-between p-4 transition-colors hover:bg-secondary/30"
+            >
               <div className="flex items-center gap-3">
                 <Globe className="w-5 h-5 text-muted-foreground" />
-                <span className="font-medium">Idioma do app</span>
+                <span className="font-medium">{s.portuguese}</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">Português</span>
-                <ChevronRight className="w-5 h-5 text-muted-foreground" />
+              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
+                language === 'pt' ? 'border-primary bg-primary' : 'border-muted-foreground'
+              }`}>
+                {language === 'pt' && <div className="w-2 h-2 rounded-full bg-primary-foreground" />}
+              </div>
+            </button>
+
+            <button
+              onClick={() => setLanguage('en')}
+              className="w-full flex items-center justify-between p-4 transition-colors hover:bg-secondary/30"
+            >
+              <div className="flex items-center gap-3">
+                <Globe className="w-5 h-5 text-muted-foreground" />
+                <span className="font-medium">{s.english}</span>
+              </div>
+              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
+                language === 'en' ? 'border-primary bg-primary' : 'border-muted-foreground'
+              }`}>
+                {language === 'en' && <div className="w-2 h-2 rounded-full bg-primary-foreground" />}
               </div>
             </button>
           </div>
@@ -89,41 +132,37 @@ export function SettingsScreen() {
           transition={{ delay: 0.3 }}
         >
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-            Conta
+            {s.account}
           </h2>
           <div className="bg-card rounded-xl border border-border/50 divide-y divide-border/50">
             <button className="w-full flex items-center justify-between p-4">
               <div className="flex items-center gap-3">
                 <Info className="w-5 h-5 text-muted-foreground" />
-                <span className="font-medium">Termos de uso</span>
+                <span className="font-medium">{s.terms}</span>
               </div>
-              <ChevronRight className="w-5 h-5 text-muted-foreground" />
             </button>
             <button className="w-full flex items-center justify-between p-4">
               <div className="flex items-center gap-3">
                 <Info className="w-5 h-5 text-muted-foreground" />
-                <span className="font-medium">Política de privacidade</span>
+                <span className="font-medium">{s.privacyPolicy}</span>
               </div>
-              <ChevronRight className="w-5 h-5 text-muted-foreground" />
             </button>
             <button className="w-full flex items-center justify-between p-4 text-destructive">
               <div className="flex items-center gap-3">
                 <Trash2 className="w-5 h-5" />
-                <span className="font-medium">Excluir conta</span>
+                <span className="font-medium">{s.deleteAccount}</span>
               </div>
-              <ChevronRight className="w-5 h-5" />
             </button>
           </div>
         </motion.section>
 
-        {/* Version */}
         <motion.div
           className="text-center pt-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.4 }}
         >
-          <p className="text-sm text-muted-foreground">Ship v1.0.0</p>
+          <p className="text-sm text-muted-foreground">{s.version}</p>
         </motion.div>
       </div>
 

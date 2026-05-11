@@ -4,9 +4,10 @@ import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
 import { useShip } from './ship-provider'
+import { useAppSettings } from '@/lib/theme-language-context'
 import { BottomNav } from './bottom-nav'
 import { mockUsers } from '@/lib/mock-data'
-import { MessageCircle, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { ShipHeartLogo } from './ship-heart-logo'
 import { Input } from '@/components/ui/input'
 
@@ -14,7 +15,10 @@ const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1472099645785-5658abf4f
 
 export function ShipsScreen() {
   const { matches, setCurrentScreen, setSelectedMatchId, user, knownUsers } = useShip()
+  const { t } = useAppSettings()
   const [searchQuery, setSearchQuery] = useState('')
+
+  const s = t.ships
 
   const matchesWithUsers = matches
     .map((match) => {
@@ -52,14 +56,14 @@ export function ShipsScreen() {
             </div>
             <div>
               <h1 className="text-xl font-bold">Ships</h1>
-              <p className="text-xs text-muted-foreground">{matches.length} conexões</p>
+              <p className="text-xs text-muted-foreground">{matches.length} {s.connections}</p>
             </div>
           </div>
 
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              placeholder="Buscar ships..."
+              placeholder={s.searchPlaceholder}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9 bg-secondary/50 border-border/50 h-10"
@@ -76,7 +80,7 @@ export function ShipsScreen() {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.1 }}
           >
-            <h2 className="text-sm font-semibold text-muted-foreground mb-3">NOVOS SHIPS</h2>
+            <h2 className="text-sm font-semibold text-muted-foreground mb-3">{s.newShips}</h2>
             <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 no-scrollbar">
               {filteredMatches.slice(0, 5).map((match, index) => (
                 <motion.button
@@ -114,7 +118,7 @@ export function ShipsScreen() {
         )}
 
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}>
-          <h2 className="text-sm font-semibold text-muted-foreground mb-3">SEUS SHIPS</h2>
+          <h2 className="text-sm font-semibold text-muted-foreground mb-3">{s.yourShips}</h2>
 
           <AnimatePresence>
             {filteredMatches.length > 0 ? (
@@ -168,12 +172,12 @@ export function ShipsScreen() {
                         >
                           {(match.lastMessage.senderId === user.id ||
                             match.lastMessage.senderId === 'current-user') &&
-                            'Você: '}
+                            s.you}
                           {match.lastMessage.content}
                         </p>
                       ) : (
                         <p className="text-sm text-primary">
-                          Diga olá para {match.otherUser!.name.split(' ')[0]}!
+                          {s.sayHi} {match.otherUser!.name.split(' ')[0]}!
                         </p>
                       )}
                     </div>
@@ -196,10 +200,8 @@ export function ShipsScreen() {
                 <div className="w-20 h-20 bg-muted rounded-full flex items-center justify-center mb-4">
                   <ShipHeartLogo size={40} className="opacity-40" />
                 </div>
-                <h3 className="text-lg font-semibold mb-2">Nenhum ship ainda</h3>
-                <p className="text-muted-foreground text-center text-sm">
-                  Entre em um bar e comece a fazer ships!
-                </p>
+                <h3 className="text-lg font-semibold mb-2">{s.noShips}</h3>
+                <p className="text-muted-foreground text-center text-sm">{s.noShipsDesc}</p>
               </motion.div>
             )}
           </AnimatePresence>

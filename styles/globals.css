@@ -115,6 +115,36 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+.rose {
+  --background: oklch(0.18 0.06 350);
+  --foreground: oklch(0.97 0.01 350);
+  --card: oklch(0.22 0.07 350);
+  --card-foreground: oklch(0.97 0.01 350);
+  --popover: oklch(0.22 0.07 350);
+  --popover-foreground: oklch(0.97 0.01 350);
+  --primary: oklch(0.72 0.25 350);
+  --primary-foreground: oklch(0.10 0.03 350);
+  --secondary: oklch(0.28 0.08 350);
+  --secondary-foreground: oklch(0.97 0.01 350);
+  --muted: oklch(0.28 0.08 350);
+  --muted-foreground: oklch(0.72 0.06 350);
+  --accent: oklch(0.65 0.22 320);
+  --accent-foreground: oklch(0.10 0.03 350);
+  --destructive: oklch(0.396 0.141 25.723);
+  --destructive-foreground: oklch(0.637 0.237 25.331);
+  --border: oklch(0.32 0.09 350);
+  --input: oklch(0.32 0.09 350);
+  --ring: oklch(0.72 0.25 350);
+  --sidebar: oklch(0.22 0.07 350);
+  --sidebar-foreground: oklch(0.97 0.01 350);
+  --sidebar-primary: oklch(0.72 0.25 350);
+  --sidebar-primary-foreground: oklch(0.10 0.03 350);
+  --sidebar-accent: oklch(0.28 0.08 350);
+  --sidebar-accent-foreground: oklch(0.97 0.01 350);
+  --sidebar-border: oklch(0.32 0.09 350);
+  --sidebar-ring: oklch(0.72 0.25 350);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

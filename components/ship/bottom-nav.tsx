@@ -2,16 +2,11 @@
 
 import { motion } from 'framer-motion'
 import { useShip } from './ship-provider'
+import { useAppSettings } from '@/lib/theme-language-context'
 import { Home, User } from 'lucide-react'
 import { ShipHeartLogo } from './ship-heart-logo'
 
 type NavScreen = 'home' | 'ships' | 'profile'
-
-const navItems: { label: string; screen: NavScreen }[] = [
-  { label: 'Início', screen: 'home' },
-  { label: 'Ships', screen: 'ships' },
-  { label: 'Perfil', screen: 'profile' },
-]
 
 function NavIcon({ screen, isActive }: { screen: NavScreen; isActive: boolean }) {
   if (screen === 'home') return <Home className={`w-6 h-6 ${isActive ? 'fill-primary/20' : ''}`} />
@@ -25,6 +20,13 @@ function NavIcon({ screen, isActive }: { screen: NavScreen; isActive: boolean })
 
 export function BottomNav() {
   const { currentScreen, setCurrentScreen, matches, user } = useShip()
+  const { t } = useAppSettings()
+
+  const navItems: { label: string; screen: NavScreen }[] = [
+    { label: t.nav.bars, screen: 'home' },
+    { label: t.nav.ships, screen: 'ships' },
+    { label: t.nav.profile, screen: 'profile' },
+  ]
 
   const unreadCount = matches.filter(
     (m) => m.lastMessage && !m.lastMessage.read &&
@@ -46,7 +48,7 @@ export function BottomNav() {
 
           return (
             <motion.button
-              key={label}
+              key={screen}
               onClick={() => setCurrentScreen(screen)}
               className={`relative flex flex-col items-center gap-1 py-2 px-4 rounded-xl transition-all ${
                 isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground'

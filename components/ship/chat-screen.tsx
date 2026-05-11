@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
 import { useShip } from './ship-provider'
+import { useAppSettings } from '@/lib/theme-language-context'
 import { mockUsers } from '@/lib/mock-data'
 import { ArrowLeft, Send, Phone, Video, MoreVertical, Heart, MessageCircle } from 'lucide-react'
 import { Input } from '@/components/ui/input'
@@ -18,9 +19,12 @@ const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1472099645785-5658abf4f
 
 export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
   const { matches, getMessagesForMatch, sendMessage, user, knownUsers, selectedMatchId, setSelectedMatchId, setCurrentScreen } = useShip()
+  const { t } = useAppSettings()
   const [newMessage, setNewMessage] = useState('')
   const [isSending, setIsSending] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+
+  const c = t.chat
 
   const activeMatchId = propMatchId ?? selectedMatchId
   const match = matches.find((m) => m.id === activeMatchId)
@@ -75,8 +79,8 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
                 <MessageCircle className="w-5 h-5 text-primary-foreground" />
               </div>
               <div>
-                <h1 className="text-xl font-bold">Chat</h1>
-                <p className="text-xs text-muted-foreground">Suas conversas</p>
+                <h1 className="text-xl font-bold">{c.title}</h1>
+                <p className="text-xs text-muted-foreground">{c.yourConversations}</p>
               </div>
             </div>
           </div>
@@ -86,16 +90,14 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
           <div className="w-20 h-20 bg-muted rounded-full flex items-center justify-center mb-4">
             <MessageCircle className="w-10 h-10 text-muted-foreground" />
           </div>
-          <h3 className="text-lg font-semibold mb-2">Nenhuma conversa aberta</h3>
-          <p className="text-muted-foreground text-center text-sm">
-            Vá para Ships e toque em uma conexão para começar a conversar.
-          </p>
+          <h3 className="text-lg font-semibold mb-2">{c.noConversation}</h3>
+          <p className="text-muted-foreground text-center text-sm">{c.noConversationDesc}</p>
           <motion.button
             onClick={() => setCurrentScreen('ships')}
             className="mt-6 px-6 py-3 bg-gradient-to-r from-primary to-accent text-primary-foreground rounded-xl font-semibold text-sm"
             whileTap={{ scale: 0.95 }}
           >
-            Ver Ships
+            {c.viewShips}
           </motion.button>
         </div>
 
@@ -110,12 +112,12 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
         <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
           <MessageCircle className="w-8 h-8 text-muted-foreground" />
         </div>
-        <p className="text-muted-foreground text-center text-sm mb-4">Não foi possível carregar a conversa.</p>
+        <p className="text-muted-foreground text-center text-sm mb-4">{c.loadError}</p>
         <button
           onClick={() => setCurrentScreen('ships')}
           className="px-5 py-2.5 bg-secondary rounded-xl text-sm font-medium"
         >
-          Voltar
+          {c.back}
         </button>
       </div>
     )
@@ -140,7 +142,7 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
             <div className="relative">
               <div className="w-11 h-11 rounded-full overflow-hidden">
                 <Image
-                  src={otherUser.photo}
+                  src={otherUser.photo || DEFAULT_PHOTO}
                   alt={otherUser.name}
                   width={44}
                   height={44}
@@ -154,7 +156,7 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
             <div>
               <h2 className="font-semibold">{otherUser.name}</h2>
               <p className="text-xs text-muted-foreground">
-                {otherUser.isOnline ? 'Online agora' : 'Offline'}
+                {otherUser.isOnline ? c.onlineNow : c.offline}
               </p>
             </div>
           </div>
@@ -184,13 +186,13 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
               <Image src={user.photo || DEFAULT_PHOTO} alt={user.name} width={64} height={64} className="object-cover" />
             </div>
             <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-accent">
-              <Image src={otherUser.photo} alt={otherUser.name} width={64} height={64} className="object-cover" />
+              <Image src={otherUser.photo || DEFAULT_PHOTO} alt={otherUser.name} width={64} height={64} className="object-cover" />
             </div>
           </div>
           <div className="flex items-center gap-1 text-primary">
             <Heart className="w-4 h-4 fill-primary" />
             <span className="text-sm font-medium">
-              Ship em {new Date(match.createdAt).toLocaleDateString('pt-BR')}
+              {c.shipOn} {new Date(match.createdAt).toLocaleDateString('pt-BR')}
             </span>
           </div>
         </motion.div>
@@ -214,7 +216,7 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
                     {showAvatar && (
                       <div className="w-8 h-8 rounded-full overflow-hidden">
                         <Image
-                          src={otherUser.photo}
+                          src={otherUser.photo || DEFAULT_PHOTO}
                           alt={otherUser.name}
                           width={32}
                           height={32}
@@ -256,7 +258,7 @@ export function ChatScreen({ matchId: propMatchId, onBack }: ChatScreenProps) {
         <div className="flex items-center gap-3">
           <div className="flex-1 relative">
             <Input
-              placeholder="Digite uma mensagem..."
+              placeholder={c.placeholder}
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
               onKeyPress={handleKeyPress}
