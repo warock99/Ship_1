@@ -25,7 +25,8 @@ import {
 } from 'lucide-react'
 
 export function ProfileScreen() {
-  const { user, updateProfile, logout, matches, setCurrentScreen } = useShip()
+  const { user, updateProfile, logout, matches, setCurrentScreen, settings } = useShip()
+  const { showAge, showOnlineStatus } = settings.privacy
   const { t } = useAppSettings()
   const [isEditing, setIsEditing] = useState(false)
   const [editData, setEditData] = useState({
@@ -218,7 +219,15 @@ export function ProfileScreen() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
             >
-              <h1 className="text-2xl font-bold">{user.name}, {user.age}</h1>
+              <div className="flex items-center gap-3">
+                <h1 className="text-2xl font-bold">{user.name}{showAge ? `, ${user.age}` : ''}</h1>
+                {showOnlineStatus && (
+                  <div className="flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 bg-green-500 rounded-full" />
+                    <span className="text-xs text-muted-foreground">Online</span>
+                  </div>
+                )}
+              </div>
               <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
                 <MapPin className="w-4 h-4" />
                 <span>{p.location}</span>
