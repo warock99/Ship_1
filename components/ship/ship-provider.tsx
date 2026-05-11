@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo, type ReactNode } from 'react'
 import type { User, Bar, Match, Message } from '@/lib/types'
 import { mockUsers, mockBars, mockMatches, mockMessages } from '@/lib/mock-data'
+import { showNotification } from '@/lib/notifications'
 
 const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&h=500&fit=crop'
 
@@ -208,10 +209,12 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   const currentBarRef = useRef(currentBar)
   const isInRoomRef = useRef(isInRoom)
   const selectedMatchIdRef = useRef<string | null>(null)
+  const settingsRef = useRef(settings)
   useEffect(() => { userRef.current = user }, [user])
   useEffect(() => { currentBarRef.current = currentBar }, [currentBar])
   useEffect(() => { isInRoomRef.current = isInRoom }, [isInRoom])
   useEffect(() => { selectedMatchIdRef.current = selectedMatchId }, [selectedMatchId])
+  useEffect(() => { settingsRef.current = settings }, [settings])
 
   useEffect(() => {
     return () => {
@@ -337,6 +340,21 @@ export function ShipProvider({ children }: { children: ReactNode }) {
           createdAt: new Date(m.createdAt),
         }))
         setMessages((prev) => {
+          const existing = prev.filter((m) => m.matchId === matchId)
+          const existingIds = new Set(existing.map((m) => m.id))
+          const uid = userRef.current.id
+          const newFromOthers = dbMessages.filter(
+            (m) => !existingIds.has(m.id) && m.senderId !== uid
+          )
+          if (newFromOthers.length > 0 && settingsRef.current.notifications.messages) {
+            const sender = newFromOthers[newFromOthers.length - 1]
+            showNotification('Nova mensagem no Ship 💬', {
+              body: sender.content.length > 80 ? sender.content.slice(0, 80) + '…' : sender.content,
+              tag: `msg-${matchId}`,
+              renotify: true,
+              data: { action: 'open-chat', matchId },
+            })
+          }
           const others = prev.filter((m) => m.matchId !== matchId)
           return [...others, ...dbMessages]
         })
@@ -733,6 +751,14 @@ export function ShipProvider({ children }: { children: ReactNode }) {
             if (prev.some((m) => m.id === data.matchId)) return prev
             return [...prev, newMatch]
           })
+          if (settingsRef.current.notifications.matches) {
+            const matchedName = data.otherUser?.name || 'alguém'
+            showNotification('É um Ship! 💘', {
+              body: `Você e ${matchedName} deram match! Mande uma mensagem agora.`,
+              tag: `match-${data.matchId}`,
+              data: { action: 'open-ships', matchId: data.matchId },
+            })
+          }
           return true
         }
         return false
