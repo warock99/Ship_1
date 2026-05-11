@@ -35,14 +35,6 @@ export function ThemeLanguageProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    const html = document.documentElement
-    if (theme === 'dark') {
-      html.classList.add('dark')
-      html.classList.remove('rose')
-    } else {
-      html.classList.remove('dark')
-      html.classList.add('rose')
-    }
     try { localStorage.setItem('ship_theme', theme) } catch {}
   }, [theme])
 
@@ -58,7 +50,9 @@ export function ThemeLanguageProvider({ children }: { children: ReactNode }) {
       setLanguage: setLanguageState,
       t: translations[language] as Translations,
     }}>
-      {children}
+      <div className={`${theme} bg-background text-foreground min-h-screen`}>
+        {children}
+      </div>
     </ThemeLanguageContext.Provider>
   )
 }
