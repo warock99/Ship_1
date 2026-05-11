@@ -127,6 +127,31 @@
   --color-ship-online: var(--ship-online);
 }
 
+.rose {
+  --background: oklch(0.18 0.06 350);
+  --foreground: oklch(0.97 0.01 350);
+  --card: oklch(0.22 0.07 350);
+  --card-foreground: oklch(0.97 0.01 350);
+  --popover: oklch(0.22 0.07 350);
+  --popover-foreground: oklch(0.97 0.01 350);
+  --primary: oklch(0.75 0.26 350);
+  --primary-foreground: oklch(0.10 0.03 350);
+  --secondary: oklch(0.28 0.08 350);
+  --secondary-foreground: oklch(0.97 0.01 350);
+  --muted: oklch(0.28 0.08 350);
+  --muted-foreground: oklch(0.72 0.06 350);
+  --accent: oklch(0.65 0.22 320);
+  --accent-foreground: oklch(0.10 0.03 350);
+  --destructive: oklch(0.55 0.22 25);
+  --destructive-foreground: oklch(0.97 0 0);
+  --border: oklch(0.32 0.09 350);
+  --input: oklch(0.32 0.09 350);
+  --ring: oklch(0.75 0.26 350);
+  --ship-pink: oklch(0.75 0.26 350);
+  --ship-coral: oklch(0.65 0.22 320);
+  --ship-online: oklch(0.7 0.22 145);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
