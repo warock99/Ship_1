@@ -12,7 +12,6 @@ import { Input } from '@/components/ui/input'
 export function HomeScreen() {
   const { barsWithDistance, locationCity, locationLoading, requestLocation, userLocation, isInRoom, currentBar, exitRoom, setCurrentScreen } = useShip()
   const [searchQuery, setSearchQuery] = useState('')
-  const [viewMode, setViewMode] = useState<'list' | 'map'>('list')
 
   const filteredBars = barsWithDistance.filter(
     (bar) =>
@@ -50,34 +49,6 @@ export function HomeScreen() {
                   {!locationLoading && <LocateFixed className="w-3 h-3 opacity-50" />}
                 </button>
               </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <motion.div
-                className="flex bg-secondary/50 rounded-lg p-1"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-              >
-                <button
-                  onClick={() => setViewMode('list')}
-                  className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-                    viewMode === 'list'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Lista
-                </button>
-                <button
-                  onClick={() => setViewMode('map')}
-                  className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-                    viewMode === 'map'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Mapa
-                </button>
-              </motion.div>
             </div>
           </div>
 
@@ -125,127 +96,88 @@ export function HomeScreen() {
       )}
 
       <main className="px-4 py-4">
-        {viewMode === 'list' ? (
-          <motion.div
-            className="space-y-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.1 }}
-          >
-            {hasLocation && (
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold">
-                  {`Bares em ${locationCity.split(',')[0]}`}
-                </h2>
-                <span className="text-sm text-muted-foreground">{filteredBars.length} encontrados</span>
+        <motion.div
+          className="space-y-4"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.1 }}
+        >
+          {hasLocation && (
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">
+                {`Bares em ${locationCity.split(',')[0]}`}
+              </h2>
+              <span className="text-sm text-muted-foreground">{filteredBars.length} encontrados</span>
+            </div>
+          )}
+
+          {/* No location granted */}
+          {!hasLocation && !locationLoading && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col items-center py-12 text-center"
+            >
+              <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+                <Navigation className="w-8 h-8 text-primary" />
               </div>
-            )}
-
-            {/* No location granted */}
-            {!hasLocation && !locationLoading && (
-              <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex flex-col items-center py-12 text-center"
+              <p className="text-base font-semibold mb-1">Localização necessária</p>
+              <p className="text-sm text-muted-foreground mb-5">
+                Ative a localização para ver os bares da sua cidade.
+              </p>
+              <button
+                onClick={requestLocation}
+                className="px-6 py-3 bg-gradient-to-r from-primary to-accent text-primary-foreground rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
               >
-                <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-                  <Navigation className="w-8 h-8 text-primary" />
-                </div>
-                <p className="text-base font-semibold mb-1">Localização necessária</p>
-                <p className="text-sm text-muted-foreground mb-5">
-                  Ative a localização para ver os bares da sua cidade.
-                </p>
-                <button
-                  onClick={requestLocation}
-                  className="px-6 py-3 bg-gradient-to-r from-primary to-accent text-primary-foreground rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
-                >
-                  Ativar localização
-                </button>
-              </motion.div>
-            )}
+                Ativar localização
+              </button>
+            </motion.div>
+          )}
 
-            {/* City filtering active but no bars found */}
-            {hasLocation && filteredBars.length === 0 && !searchQuery && (
-              <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex flex-col items-center py-12 text-center"
-              >
-                <MapPin className="w-12 h-12 text-muted-foreground/30 mb-3" />
-                <p className="text-base font-semibold text-muted-foreground">
-                  Nenhum bar encontrado em {locationCity.split(',')[0]}
-                </p>
-                <p className="text-sm text-muted-foreground/70 mt-1">
-                  Ainda não há bares cadastrados na sua cidade.
-                </p>
-              </motion.div>
-            )}
+          {/* City filtering active but no bars found */}
+          {hasLocation && filteredBars.length === 0 && !searchQuery && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col items-center py-12 text-center"
+            >
+              <MapPin className="w-12 h-12 text-muted-foreground/30 mb-3" />
+              <p className="text-base font-semibold text-muted-foreground">
+                Nenhum bar encontrado em {locationCity.split(',')[0]}
+              </p>
+              <p className="text-sm text-muted-foreground/70 mt-1">
+                Ainda não há bares cadastrados na sua cidade.
+              </p>
+            </motion.div>
+          )}
 
-            {/* Search returned nothing */}
-            {filteredBars.length === 0 && searchQuery && (
-              <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex flex-col items-center py-12 text-center"
-              >
-                <Search className="w-12 h-12 text-muted-foreground/30 mb-3" />
-                <p className="text-sm text-muted-foreground">Nenhum bar encontrado para "{searchQuery}"</p>
-              </motion.div>
-            )}
+          {/* Search returned nothing */}
+          {filteredBars.length === 0 && searchQuery && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col items-center py-12 text-center"
+            >
+              <Search className="w-12 h-12 text-muted-foreground/30 mb-3" />
+              <p className="text-sm text-muted-foreground">Nenhum bar encontrado para "{searchQuery}"</p>
+            </motion.div>
+          )}
 
-            {hasLocation && (
-              <div className="space-y-3">
-                {filteredBars.map((bar, index) => (
-                  <motion.div
-                    key={bar.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.1 }}
-                  >
-                    <BarCard bar={bar} />
-                  </motion.div>
-                ))}
-              </div>
-            )}
-          </motion.div>
-        ) : (
-          <motion.div
-            className="relative h-[calc(100vh-220px)] bg-secondary/30 rounded-2xl overflow-hidden"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-          >
-            <div className="absolute inset-0 bg-gradient-to-br from-secondary/50 to-muted/50">
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="text-center">
-                  <MapPin className="w-12 h-12 text-primary mx-auto mb-3" />
-                  <p className="text-muted-foreground text-sm">Mapa interativo</p>
-                  <p className="text-xs text-muted-foreground/70 mt-1">Em breve disponível</p>
-                </div>
-              </div>
-
+          {hasLocation && (
+            <div className="space-y-3">
               {filteredBars.map((bar, index) => (
                 <motion.div
                   key={bar.id}
-                  className="absolute"
-                  style={{
-                    left: `${20 + index * 15}%`,
-                    top: `${25 + index * 12}%`,
-                  }}
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ delay: 0.2 + index * 0.1 }}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.1 }}
                 >
-                  <div className="relative">
-                    <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center shadow-lg shadow-primary/30">
-                      <span className="text-xs font-bold text-primary-foreground">{bar.usersOnline}</span>
-                    </div>
-                    <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-primary" />
-                  </div>
+                  <BarCard bar={bar} />
                 </motion.div>
               ))}
             </div>
-          </motion.div>
-        )}
+          )}
+        </motion.div>
       </main>
 
       <BottomNav />
