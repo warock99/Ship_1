@@ -1,17 +1,17 @@
 -- ============================================================
 -- Ship App — Schema para Supabase
 -- Execute este arquivo no SQL Editor do Supabase Dashboard
+-- NOTA: As senhas são gerenciadas pelo Supabase Auth (auth.users)
+--       Os IDs aqui devem coincidir com os IDs do Supabase Auth
 -- ============================================================
 
--- Extensão para UUIDs
 create extension if not exists "pgcrypto";
 
--- Usuários comuns
+-- Usuários comuns (perfil — senha fica no Supabase Auth)
 create table if not exists ship_users (
-  id            uuid primary key default gen_random_uuid(),
+  id            uuid primary key,
   name          text not null,
   email         text unique not null,
-  password_hash text not null,
   age           int,
   bio           text default '',
   interests     text[] default '{}',
@@ -20,12 +20,11 @@ create table if not exists ship_users (
   created_at    timestamptz default now()
 );
 
--- Donos de bar
+-- Donos de bar (perfil — senha fica no Supabase Auth)
 create table if not exists ship_bar_owners (
-  id            uuid primary key default gen_random_uuid(),
+  id            uuid primary key,
   name          text not null,
   email         text unique not null,
-  password_hash text not null,
   created_at    timestamptz default now()
 );
 
@@ -88,7 +87,7 @@ create table if not exists ship_messages (
   created_at timestamptz default now()
 );
 
--- Índices para performance
+-- Índices
 create index if not exists idx_checkins_bar_id on ship_bar_checkins(bar_id);
 create index if not exists idx_checkins_user_id on ship_bar_checkins(user_id);
 create index if not exists idx_likes_liker on ship_likes(liker_id);

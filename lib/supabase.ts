@@ -14,18 +14,30 @@ export const supabase = createClient(supabaseUrl!, supabaseKey!, {
   },
 })
 
-// Testa conexão lendo a tabela ship_users
-export async function testConnection() {
-  try {
-    const { data, error } = await supabase.from('ship_users').select('id').limit(1)
-    if (error) {
-      console.error('[Supabase] Erro ao conectar:', error.message)
-      return false
-    }
-    console.log('[Supabase] Conectado com sucesso. Exemplo de leitura:', data)
-    return true
-  } catch (err) {
-    console.error('[Supabase] Exceção ao conectar:', err)
-    return false
-  }
+// ── Auth helpers (server-side, using service role key) ────────────────────────
+
+export async function supabaseSignIn(email: string, password: string) {
+  const res = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': supabaseKey!,
+      'Authorization': `Bearer ${supabaseKey!}`,
+    },
+    body: JSON.stringify({ email, password }),
+  })
+  return res
+}
+
+export async function supabaseRefreshToken(refreshToken: string) {
+  const res = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': supabaseKey!,
+      'Authorization': `Bearer ${supabaseKey!}`,
+    },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  })
+  return res
 }

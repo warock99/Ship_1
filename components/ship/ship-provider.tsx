@@ -224,29 +224,53 @@ export function ShipProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('ship_session')
-      if (!saved) return
-      const session = JSON.parse(saved)
-      if (!session?.user?.id) return
-      setUser(session.user)
-      setIsAuthenticated(true)
-      if (session.isBarOwner && session.barOwnerBar) {
-        setIsBarOwner(true)
-        const restoredBar = session.barOwnerBar
-        if (restoredBar.coordinates) {
-          restoredBar.coordinates = {
-            lat: parseFloat(restoredBar.coordinates.lat),
-            lng: parseFloat(restoredBar.coordinates.lng),
+    const restoreSession = async () => {
+      try {
+        const saved = localStorage.getItem('ship_session')
+        if (!saved) return
+        const session = JSON.parse(saved)
+        if (!session?.user?.id) return
+
+        // Verifica o token com o Supabase Auth
+        const refreshToken = localStorage.getItem('ship_refresh_token')
+        if (refreshToken) {
+          const verifyRes = await fetch('/api/auth/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refreshToken }),
+          })
+          if (!verifyRes.ok) {
+            // Sessão expirada — limpa tudo
+            localStorage.removeItem('ship_session')
+            localStorage.removeItem('ship_refresh_token')
+            return
+          }
+          const verifyData = await verifyRes.json()
+          if (verifyData.refreshToken) {
+            localStorage.setItem('ship_refresh_token', verifyData.refreshToken)
           }
         }
-        setBarOwnerBar(restoredBar)
-        setCurrentScreen('bar-owner')
-      } else {
-        setCurrentScreen('home')
-        loadMatchesFromDB(session.user.id)
-      }
-    } catch {}
+
+        setUser(session.user)
+        setIsAuthenticated(true)
+        if (session.isBarOwner && session.barOwnerBar) {
+          setIsBarOwner(true)
+          const restoredBar = session.barOwnerBar
+          if (restoredBar.coordinates) {
+            restoredBar.coordinates = {
+              lat: parseFloat(restoredBar.coordinates.lat),
+              lng: parseFloat(restoredBar.coordinates.lng),
+            }
+          }
+          setBarOwnerBar(restoredBar)
+          setCurrentScreen('bar-owner')
+        } else {
+          setCurrentScreen('home')
+          loadMatchesFromDB(session.user.id)
+        }
+      } catch {}
+    }
+    restoreSession()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -456,6 +480,9 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     const data = await res.json()
     if (!res.ok) throw new Error(data.error || 'Erro ao entrar.')
     const loggedUser = { ...defaultUser, ...data.user }
+    if (data.refreshToken) {
+      try { localStorage.setItem('ship_refresh_token', data.refreshToken) } catch {}
+    }
     setUser(loggedUser)
     setIsBarOwner(false)
     setIsAuthenticated(true)
@@ -472,7 +499,9 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     })
     const data = await res.json()
     if (!res.ok) throw new Error(data.error || 'Erro ao entrar como bar.')
-
+    if (data.refreshToken) {
+      try { localStorage.setItem('ship_refresh_token', data.refreshToken) } catch {}
+    }
     setIsBarOwner(true)
     setIsAuthenticated(true)
 
@@ -509,6 +538,9 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     const json = await res.json()
     if (!res.ok) throw new Error(json.error || 'Erro ao criar conta.')
     const newUser = { ...defaultUser, ...json.user }
+    if (json.refreshToken) {
+      try { localStorage.setItem('ship_refresh_token', json.refreshToken) } catch {}
+    }
     setUser(newUser)
     setIsBarOwner(false)
     setIsAuthenticated(true)
@@ -538,7 +570,9 @@ export function ShipProvider({ children }: { children: ReactNode }) {
     })
     const json = await res.json()
     if (!res.ok) throw new Error(json.error || 'Erro ao cadastrar bar.')
-
+    if (json.refreshToken) {
+      try { localStorage.setItem('ship_refresh_token', json.refreshToken) } catch {}
+    }
     setIsBarOwner(true)
     setIsAuthenticated(true)
     setBarOwnerBar({
@@ -571,6 +605,15 @@ export function ShipProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ userId: uid, barId: bar.id }),
       }).catch(() => {})
     }
+    // Invalida a sessão no Supabase Auth
+    fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    }).catch(() => {})
+    try {
+      localStorage.removeItem('ship_refresh_token')
+    } catch {}
     if (chatPollRef.current) { clearInterval(chatPollRef.current); chatPollRef.current = null }
     setIsAuthenticated(false)
     setIsBarOwner(false)

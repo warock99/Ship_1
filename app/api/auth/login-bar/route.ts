@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import bcrypt from 'bcryptjs'
-import { supabase } from '@/lib/supabase'
+import { supabase, supabaseSignIn } from '@/lib/supabase'
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,30 +9,44 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'E-mail e senha são obrigatórios.' }, { status: 400 })
     }
 
-    const { data: row, error } = await supabase
-      .from('ship_bar_owners')
-      .select('id, name, email, password_hash')
-      .eq('email', email)
-      .maybeSingle()
+    // Autentica via Supabase Auth
+    const authRes = await supabaseSignIn(email, password)
+    const session = await authRes.json()
 
-    if (error || !row) {
-      return NextResponse.json({ error: 'E-mail ou senha incorretos.' }, { status: 401 })
+    if (!authRes.ok) {
+      const msg = session?.error_description || session?.error || ''
+      if (msg.toLowerCase().includes('invalid') || msg.toLowerCase().includes('credentials')) {
+        return NextResponse.json({ error: 'E-mail ou senha incorretos.' }, { status: 401 })
+      }
+      return NextResponse.json({ error: 'Erro ao autenticar.' }, { status: 401 })
     }
 
-    const valid = await bcrypt.compare(password, row.password_hash)
-    if (!valid) {
-      return NextResponse.json({ error: 'E-mail ou senha incorretos.' }, { status: 401 })
+    const authUser = session.user
+    const isBarOwner = authUser?.user_metadata?.is_bar_owner === true
+
+    if (!isBarOwner) {
+      return NextResponse.json(
+        { error: 'Esta conta não é de um bar. Use o login de usuário.' },
+        { status: 403 }
+      )
     }
 
+    // Busca o bar deste dono
     const { data: bar } = await supabase
       .from('ship_bars')
       .select('id, name, address, city, description, capacity, phone, category, photo, lat, lng, is_open, users_online, ships_today, rating')
-      .eq('bar_owner_id', row.id)
+      .eq('bar_owner_id', authUser.id)
       .maybeSingle()
 
     return NextResponse.json({
-      user: { id: row.id, name: row.name, email: row.email, isBarOwner: true },
+      user: {
+        id: authUser.id,
+        name: authUser.user_metadata?.name || '',
+        email: authUser.email,
+        isBarOwner: true,
+      },
       bar: bar ?? null,
+      refreshToken: session.refresh_token ?? null,
     })
   } catch (err) {
     console.error('login-bar error', err)
