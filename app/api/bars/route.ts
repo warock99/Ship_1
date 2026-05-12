@@ -1,16 +1,22 @@
 import { NextResponse } from 'next/server'
-import pool from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 
 export async function GET() {
   try {
-    const result = await pool.query(
-      `SELECT id, name, address, city, photo, lat, lng, is_open, users_online
-       FROM ship_bars
-       WHERE is_open = TRUE AND lat IS NOT NULL AND lng IS NOT NULL
-       ORDER BY created_at DESC`
-    )
+    const { data, error } = await supabase
+      .from('ship_bars')
+      .select('id, name, address, city, photo, lat, lng, is_open, users_online')
+      .eq('is_open', true)
+      .not('lat', 'is', null)
+      .not('lng', 'is', null)
+      .order('created_at', { ascending: false })
 
-    const bars = result.rows.map((row) => ({
+    if (error) {
+      console.error('bars fetch error', error)
+      return NextResponse.json({ bars: [] }, { status: 500 })
+    }
+
+    const bars = (data ?? []).map((row) => ({
       id: row.id,
       name: row.name,
       address: row.address,

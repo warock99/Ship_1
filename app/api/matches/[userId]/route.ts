@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import pool from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 
 const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&h=500&fit=crop'
 
@@ -7,30 +7,57 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ use
   try {
     const { userId } = await params
 
-    const result = await pool.query(
-      `SELECT m.id, m.user1_id, m.user2_id, m.created_at,
-              u.id as other_id, u.name, u.age, u.bio, u.photo, u.interests
-       FROM ship_matches m
-       JOIN ship_users u ON u.id = CASE WHEN m.user1_id = $1 THEN m.user2_id ELSE m.user1_id END
-       WHERE m.user1_id = $1 OR m.user2_id = $1
-       ORDER BY m.created_at DESC`,
-      [userId]
+    const { data: matchRows, error } = await supabase
+      .from('ship_matches')
+      .select('id, user1_id, user2_id, created_at')
+      .or(`user1_id.eq.${userId},user2_id.eq.${userId}`)
+      .order('created_at', { ascending: false })
+
+    if (error) {
+      console.error('matches error', error)
+      return NextResponse.json({ matches: [] }, { status: 500 })
+    }
+
+    if (!matchRows || matchRows.length === 0) {
+      return NextResponse.json({ matches: [] })
+    }
+
+    const otherUserIds = matchRows.map((m) =>
+      m.user1_id === userId ? m.user2_id : m.user1_id
     )
 
-    const matches = result.rows.map((row) => ({
-      id: row.id,
-      users: [row.user1_id, row.user2_id] as [string, string],
-      createdAt: row.created_at,
-      otherUser: {
-        id: row.other_id,
-        name: row.name,
-        age: row.age,
-        bio: row.bio || '',
-        photo: row.photo || DEFAULT_PHOTO,
-        interests: row.interests || [],
-        isOnline: true,
-      },
-    }))
+    const { data: usersData, error: usersError } = await supabase
+      .from('ship_users')
+      .select('id, name, age, bio, photo, interests')
+      .in('id', otherUserIds)
+
+    if (usersError) {
+      console.error('matches users error', usersError)
+      return NextResponse.json({ matches: [] }, { status: 500 })
+    }
+
+    const userMap = new Map((usersData ?? []).map((u) => [u.id, u]))
+
+    const matches = matchRows.map((m) => {
+      const otherId = m.user1_id === userId ? m.user2_id : m.user1_id
+      const u = userMap.get(otherId)
+      return {
+        id: m.id,
+        users: [m.user1_id, m.user2_id] as [string, string],
+        createdAt: m.created_at,
+        otherUser: u
+          ? {
+              id: u.id,
+              name: u.name,
+              age: u.age,
+              bio: u.bio || '',
+              photo: u.photo || DEFAULT_PHOTO,
+              interests: u.interests || [],
+              isOnline: true,
+            }
+          : null,
+      }
+    })
 
     return NextResponse.json({ matches })
   } catch (err) {

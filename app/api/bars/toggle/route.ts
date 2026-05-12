@@ -1,12 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server'
-import pool from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 
 export async function POST(req: NextRequest) {
   try {
     const { barId, isOpen } = await req.json()
-    if (!barId) return NextResponse.json({ error: 'barId obrigatório.' }, { status: 400 })
+    if (!barId) {
+      return NextResponse.json({ error: 'barId obrigatório.' }, { status: 400 })
+    }
 
-    await pool.query('UPDATE ship_bars SET is_open = $1 WHERE id = $2', [isOpen, barId])
+    const { error } = await supabase
+      .from('ship_bars')
+      .update({ is_open: isOpen })
+      .eq('id', barId)
+
+    if (error) {
+      console.error('toggle bar error', error)
+      return NextResponse.json({ error: 'Erro interno.' }, { status: 500 })
+    }
+
     return NextResponse.json({ success: true })
   } catch (err) {
     console.error('toggle bar error', err)

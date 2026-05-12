@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import pool from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 
 export async function GET(
   _req: NextRequest,
@@ -8,16 +8,19 @@ export async function GET(
   try {
     const { matchId } = await params
 
-    const result = await pool.query(
-      `SELECT id, match_id, sender_id, content, created_at, read
-       FROM ship_messages
-       WHERE match_id = $1
-       ORDER BY created_at ASC`,
-      [matchId]
-    )
+    const { data, error } = await supabase
+      .from('ship_messages')
+      .select('id, match_id, sender_id, content, created_at, read')
+      .eq('match_id', matchId)
+      .order('created_at', { ascending: true })
+
+    if (error) {
+      console.error('get messages error', error)
+      return NextResponse.json({ messages: [] }, { status: 500 })
+    }
 
     return NextResponse.json({
-      messages: result.rows.map((r) => ({
+      messages: (data ?? []).map((r) => ({
         id: r.id,
         matchId: r.match_id,
         senderId: r.sender_id,
@@ -40,12 +43,17 @@ export async function PATCH(
     const { matchId } = await params
     const { readerId } = await req.json()
 
-    await pool.query(
-      `UPDATE ship_messages
-       SET read = TRUE
-       WHERE match_id = $1 AND sender_id != $2 AND read = FALSE`,
-      [matchId, readerId]
-    )
+    const { error } = await supabase
+      .from('ship_messages')
+      .update({ read: true })
+      .eq('match_id', matchId)
+      .neq('sender_id', readerId)
+      .eq('read', false)
+
+    if (error) {
+      console.error('mark read error', error)
+      return NextResponse.json({ error: 'Failed' }, { status: 500 })
+    }
 
     return NextResponse.json({ ok: true })
   } catch (err) {

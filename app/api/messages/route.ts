@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import pool from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 
 export async function POST(req: NextRequest) {
   try {
@@ -8,22 +8,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Missing fields' }, { status: 400 })
     }
 
-    const result = await pool.query(
-      `INSERT INTO ship_messages (match_id, sender_id, content)
-       VALUES ($1, $2, $3)
-       RETURNING id, match_id, sender_id, content, created_at, read`,
-      [matchId, senderId, content.trim()]
-    )
+    const { data, error } = await supabase
+      .from('ship_messages')
+      .insert({ match_id: matchId, sender_id: senderId, content: content.trim() })
+      .select('id, match_id, sender_id, content, created_at, read')
+      .single()
 
-    const r = result.rows[0]
+    if (error || !data) {
+      console.error('send message error', error)
+      return NextResponse.json({ error: 'Failed to send message' }, { status: 500 })
+    }
+
     return NextResponse.json({
       message: {
-        id: r.id,
-        matchId: r.match_id,
-        senderId: r.sender_id,
-        content: r.content,
-        createdAt: r.created_at,
-        read: r.read,
+        id: data.id,
+        matchId: data.match_id,
+        senderId: data.sender_id,
+        content: data.content,
+        createdAt: data.created_at,
+        read: data.read,
       },
     })
   } catch (err) {

@@ -1,57 +1,70 @@
 import { NextRequest, NextResponse } from 'next/server'
-import pool from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 
 const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&h=500&fit=crop'
 
 export async function POST(req: NextRequest) {
   try {
     const { likerId, likedId, barId } = await req.json()
-    if (!likerId || !likedId) return NextResponse.json({ error: 'Parâmetros faltando.' }, { status: 400 })
+    if (!likerId || !likedId) {
+      return NextResponse.json({ error: 'Parâmetros faltando.' }, { status: 400 })
+    }
 
-    await pool.query(
-      `INSERT INTO ship_likes (liker_id, liked_id, bar_id) VALUES ($1, $2, $3)
-       ON CONFLICT (liker_id, liked_id) DO NOTHING`,
-      [likerId, likedId, barId || null]
-    )
+    await supabase
+      .from('ship_likes')
+      .upsert(
+        { liker_id: likerId, liked_id: likedId, bar_id: barId ?? null },
+        { onConflict: 'liker_id,liked_id', ignoreDuplicates: true }
+      )
 
-    const mutual = await pool.query(
-      'SELECT id FROM ship_likes WHERE liker_id = $1 AND liked_id = $2',
-      [likedId, likerId]
-    )
+    const { data: mutual } = await supabase
+      .from('ship_likes')
+      .select('id')
+      .eq('liker_id', likedId)
+      .eq('liked_id', likerId)
+      .maybeSingle()
 
-    if (mutual.rows.length === 0) {
+    if (!mutual) {
       return NextResponse.json({ isMatch: false })
     }
 
-    const existing = await pool.query(
-      `SELECT id FROM ship_matches
-       WHERE (user1_id = $1 AND user2_id = $2) OR (user1_id = $2 AND user2_id = $1)`,
-      [likerId, likedId]
-    )
+    const { data: existing } = await supabase
+      .from('ship_matches')
+      .select('id')
+      .or(`and(user1_id.eq.${likerId},user2_id.eq.${likedId}),and(user1_id.eq.${likedId},user2_id.eq.${likerId})`)
+      .maybeSingle()
 
     let matchId: string
-    if (existing.rows.length > 0) {
-      matchId = existing.rows[0].id
+    if (existing) {
+      matchId = existing.id
     } else {
-      const match = await pool.query(
-        `INSERT INTO ship_matches (user1_id, user2_id) VALUES ($1, $2) RETURNING id`,
-        [likerId, likedId]
-      )
-      matchId = match.rows[0].id
+      const { data: match, error: matchError } = await supabase
+        .from('ship_matches')
+        .insert({ user1_id: likerId, user2_id: likedId })
+        .select('id')
+        .single()
+
+      if (matchError || !match) {
+        console.error('match create error', matchError)
+        return NextResponse.json({ error: 'Erro ao criar match.' }, { status: 500 })
+      }
+      matchId = match.id
     }
 
-    const otherUserResult = await pool.query(
-      'SELECT id, name, age, bio, photo, interests FROM ship_users WHERE id = $1',
-      [likedId]
-    )
-    const otherUser = otherUserResult.rows[0]
+    const { data: otherUserRow } = await supabase
+      .from('ship_users')
+      .select('id, name, age, bio, photo, interests')
+      .eq('id', likedId)
+      .single()
+
+    const otherUser = otherUserRow
       ? {
-          id: otherUserResult.rows[0].id,
-          name: otherUserResult.rows[0].name,
-          age: otherUserResult.rows[0].age,
-          bio: otherUserResult.rows[0].bio || '',
-          photo: otherUserResult.rows[0].photo || DEFAULT_PHOTO,
-          interests: otherUserResult.rows[0].interests || [],
+          id: otherUserRow.id,
+          name: otherUserRow.name,
+          age: otherUserRow.age,
+          bio: otherUserRow.bio || '',
+          photo: otherUserRow.photo || DEFAULT_PHOTO,
+          interests: otherUserRow.interests || [],
           isOnline: true,
         }
       : null

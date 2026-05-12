@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
-import pool from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,33 +10,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'E-mail e senha são obrigatórios.' }, { status: 400 })
     }
 
-    const result = await pool.query(
-      'SELECT id, name, email, password_hash FROM ship_bar_owners WHERE email = $1',
-      [email]
-    )
+    const { data: row, error } = await supabase
+      .from('ship_bar_owners')
+      .select('id, name, email, password_hash')
+      .eq('email', email)
+      .maybeSingle()
 
-    if (result.rows.length === 0) {
+    if (error || !row) {
       return NextResponse.json({ error: 'E-mail ou senha incorretos.' }, { status: 401 })
     }
-
-    const row = result.rows[0]
 
     const valid = await bcrypt.compare(password, row.password_hash)
     if (!valid) {
       return NextResponse.json({ error: 'E-mail ou senha incorretos.' }, { status: 401 })
     }
 
-    const barResult = await pool.query(
-      `SELECT id, name, address, city, description, capacity, phone, category, photo, lat, lng, is_open, users_online, ships_today, rating
-       FROM ship_bars WHERE bar_owner_id = $1 LIMIT 1`,
-      [row.id]
-    )
-
-    const bar = barResult.rows[0] || null
+    const { data: bar } = await supabase
+      .from('ship_bars')
+      .select('id, name, address, city, description, capacity, phone, category, photo, lat, lng, is_open, users_online, ships_today, rating')
+      .eq('bar_owner_id', row.id)
+      .maybeSingle()
 
     return NextResponse.json({
       user: { id: row.id, name: row.name, email: row.email, isBarOwner: true },
-      bar,
+      bar: bar ?? null,
     })
   } catch (err) {
     console.error('login-bar error', err)

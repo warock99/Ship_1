@@ -1,7 +1,2 @@
-import { Pool } from 'pg'
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-})
-
-export default pool
+// Banco de dados migrado para Supabase — use lib/supabase.ts
+export {}
